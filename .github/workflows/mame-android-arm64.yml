@@ -16,6 +16,9 @@ jobs:
       - name: Check out NeoRAGEx
         uses: actions/checkout@v4
 
+      - name: Validate native build script syntax
+        run: bash -n scripts/build-mame-android-arm64.sh
+
       - name: Check out pinned MAME source
         uses: actions/checkout@v4
         with:
