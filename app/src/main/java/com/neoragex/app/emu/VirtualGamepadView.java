@@ -16,10 +16,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Lightweight, transparent Neo Geo touch controller.
+ * Neo Geo touch controls.
  *
- * It sends MAME's documented default Player 1 keyboard bindings through
- * SDLActivity so the native MAME runtime receives normal SDL key events.
+ * The left control is an eight-way virtual arcade stick. The right cluster
+ * contains A, D and two temporary chord buttons (A+D and A+B). The chord
+ * buttons are ready to become recorded-macro slots when combo playback lands.
  */
 public final class VirtualGamepadView extends View {
     private static final int KEY_UP = KeyEvent.KEYCODE_DPAD_UP;
@@ -29,7 +30,6 @@ public final class VirtualGamepadView extends View {
 
     private static final int KEY_A = KeyEvent.KEYCODE_CTRL_LEFT;
     private static final int KEY_B = KeyEvent.KEYCODE_ALT_LEFT;
-    private static final int KEY_C = KeyEvent.KEYCODE_SPACE;
     private static final int KEY_D = KeyEvent.KEYCODE_SHIFT_LEFT;
 
     private static final int KEY_START = KeyEvent.KEYCODE_1;
@@ -38,14 +38,15 @@ public final class VirtualGamepadView extends View {
     private static final int KEY_MENU_SELECT = KeyEvent.KEYCODE_ENTER;
     private static final int KEY_MENU_BACK = KeyEvent.KEYCODE_ESCAPE;
 
-    private static final int[] ACTION_KEYS = { KEY_A, KEY_B, KEY_C, KEY_D };
-    private static final String[] ACTION_LABELS = { "A", "B", "C", "D" };
-    private static final float[] ACTION_X_RATIOS = { 0.65f, 0.75f, 0.85f, 0.95f };
-
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseArray<Set<Integer>> pointerKeys = new SparseArray<>();
     private final Set<Integer> pressedKeys = new HashSet<>();
+    private final Set<Integer> joystickKeys = new HashSet<>();
     private final Set<Integer> menuPointers = new HashSet<>();
+
+    private int joystickPointerId = -1;
+    private float joystickOffsetX;
+    private float joystickOffsetY;
     private boolean menuMode;
 
     public VirtualGamepadView(Context context) {
@@ -53,6 +54,7 @@ public final class VirtualGamepadView extends View {
         setFocusable(false);
         setFocusableInTouchMode(false);
         setClickable(true);
+        setWillNotDraw(false);
     }
 
     @Override
@@ -65,92 +67,125 @@ public final class VirtualGamepadView extends View {
             return;
         }
 
-        float dpadX = width * 0.15f;
-        float dpadY = height * 0.75f;
-        float dpadOffset = height * 0.105f;
-        float dpadRadius = Math.min(height * 0.073f, width * 0.05f);
-
-        drawCircleButton(canvas, dpadX, dpadY - dpadOffset, dpadRadius, "▲", KEY_UP);
-        drawCircleButton(canvas, dpadX, dpadY + dpadOffset, dpadRadius, "▼", KEY_DOWN);
-        drawCircleButton(canvas, dpadX - dpadOffset, dpadY, dpadRadius, "◀", KEY_LEFT);
-        drawCircleButton(canvas, dpadX + dpadOffset, dpadY, dpadRadius, "▶", KEY_RIGHT);
-
-        float actionRadius = Math.min(height * 0.072f, width * 0.035f);
-        float actionY = height * 0.75f;
-        for (int i = 0; i < ACTION_KEYS.length; i++) {
-            drawCircleButton(canvas, width * ACTION_X_RATIOS[i], actionY,
-                    actionRadius, ACTION_LABELS[i], ACTION_KEYS[i]);
-        }
+        drawArcadeJoystick(canvas);
+        drawActionCluster(canvas);
+        drawMenuButton(canvas);
 
         float utilityY = height * 0.91f;
         float utilityHeight = height * 0.064f;
         float utilityWidth = height * 0.16f;
-        drawPillButton(canvas, width * 0.48f, utilityY,
-                utilityWidth, utilityHeight, menuMode ? "OK" : "START",
+        drawPillButton(canvas, width * 0.48f, utilityY, utilityWidth, utilityHeight,
+                menuMode ? "OK" : "START",
                 menuMode ? KEY_MENU_SELECT : KEY_START);
-        drawPillButton(canvas, width * 0.59f, utilityY,
-                utilityWidth, utilityHeight, menuMode ? "BACK" : "COIN",
+        drawPillButton(canvas, width * 0.59f, utilityY, utilityWidth, utilityHeight,
+                menuMode ? "BACK" : "COIN",
                 menuMode ? KEY_MENU_BACK : KEY_COIN);
-
-        // Keep MENU in the upper-right black margin, clear of the Neo Geo HUD.
-        drawMenuButton(canvas, menuButtonCenterX(width, height), height * 0.13f,
-                menuButtonWidth(width, height), height * 0.085f);
     }
 
-    private static float sideMargin(float width, float height) {
-        return Math.max(0f, (width - height * (4f / 3f)) * 0.5f);
-    }
+    private void drawArcadeJoystick(Canvas canvas) {
+        float centerX = joystickCenterX();
+        float centerY = getHeight() * 0.72f;
+        float radius = joystickRadius();
 
-    private static float menuButtonWidth(float width, float height) {
-        float margin = sideMargin(width, height);
-        if (margin >= height * 0.14f) {
-            return Math.min(margin * 0.72f, height * 0.28f);
-        }
-        return Math.min(width * 0.14f, height * 0.18f);
-    }
-
-    private static float menuButtonCenterX(float width, float height) {
-        float margin = sideMargin(width, height);
-        return margin >= height * 0.14f ? width - margin * 0.5f : width * 0.90f;
-    }
-
-    private void drawMenuButton(Canvas canvas, float centerX, float centerY,
-                                float width, float height) {
-        RectF bounds = new RectF(centerX - width * 0.5f, centerY - height * 0.5f,
-                centerX + width * 0.5f, centerY + height * 0.5f);
+        // Outer metal rim and dark socket.
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(menuMode ? 0xEFFFFFFF : 0xB0000000);
-        canvas.drawRoundRect(bounds, height * 0.45f, height * 0.45f, paint);
+        paint.setColor(0x65000000);
+        canvas.drawCircle(centerX, centerY, radius, paint);
+
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1.5f, height * 0.055f));
-        paint.setColor(0xFFFFFFFF);
-        canvas.drawRoundRect(bounds, height * 0.45f, height * 0.45f, paint);
+        paint.setStrokeWidth(Math.max(2f, radius * 0.045f));
+        paint.setColor(0xD9FFFFFF);
+        canvas.drawCircle(centerX, centerY, radius, paint);
+
+        paint.setStrokeWidth(Math.max(1f, radius * 0.018f));
+        paint.setColor(0x55FFFFFF);
+        canvas.drawCircle(centerX, centerY, radius * 0.78f, paint);
+
+        // The blue cap follows the finger but remains inside the socket.
+        float capX = centerX + joystickOffsetX;
+        float capY = centerY + joystickOffsetY;
+        float capRadius = radius * 0.53f;
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xA62B75B9);
+        canvas.drawCircle(capX, capY, capRadius, paint);
+
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(2f, radius * 0.035f));
+        paint.setColor(0xD9D7EDFF);
+        canvas.drawCircle(capX, capY, capRadius, paint);
+
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0x3DFFFFFF);
+        canvas.drawCircle(capX - capRadius * 0.24f, capY - capRadius * 0.28f,
+                capRadius * 0.24f, paint);
+    }
+
+    private void drawActionCluster(Canvas canvas) {
+        float centerX = actionClusterCenterX();
+        float radius = actionButtonRadius();
+        float middleY = getHeight() * 0.62f;
+        float sideOffset = radius * 1.58f;
+
+        // The upper and lower buttons are temporary simultaneous-input
+        // chords. They will be connected to named combo slots later.
+        drawActionButton(canvas, centerX, getHeight() * 0.45f, radius,
+                "AD", isChordPressed(KEY_A, KEY_D));
+        drawActionButton(canvas, centerX - sideOffset, middleY, radius,
+                "A", pressedKeys.contains(KEY_A));
+        drawActionButton(canvas, centerX + sideOffset, middleY, radius,
+                "D", pressedKeys.contains(KEY_D));
+        drawActionButton(canvas, centerX, getHeight() * 0.79f, radius,
+                "AB", isChordPressed(KEY_A, KEY_B));
+    }
+
+    private void drawActionButton(Canvas canvas, float centerX, float centerY,
+                                  float radius, String label, boolean pressed) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(pressed ? 0xA84F9CE8 : 0x65000000);
+        canvas.drawCircle(centerX, centerY, radius, paint);
+
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(2f, radius * 0.055f));
+        paint.setColor(pressed ? 0xFFFFFFFF : 0xCCFFFFFF);
+        canvas.drawCircle(centerX, centerY, radius, paint);
+
         paint.setStyle(Paint.Style.FILL);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        paint.setTextSize(height * 0.48f);
-        paint.setColor(menuMode ? 0xFF202020 : 0xFFFFFFFF);
-        String label = menuMode ? "GAME" : "MENU";
+        paint.setTextSize(radius * (label.length() == 1 ? 0.82f : 0.58f));
+        paint.setColor(0xFFFFFFFF);
         float textY = centerY - (paint.ascent() + paint.descent()) * 0.5f;
         canvas.drawText(label, centerX - paint.measureText(label) * 0.5f, textY, paint);
     }
 
-    private void drawCircleButton(Canvas canvas, float centerX, float centerY,
-                                  float radius, String label, int keyCode) {
-        boolean pressed = pressedKeys.contains(keyCode);
+    private void drawMenuButton(Canvas canvas) {
+        float width = getWidth();
+        float height = getHeight();
+        float centerX = menuButtonCenterX();
+        float centerY = height * 0.13f;
+        float buttonWidth = menuButtonWidth();
+        float buttonHeight = height * 0.085f;
+        RectF bounds = new RectF(centerX - buttonWidth * 0.5f,
+                centerY - buttonHeight * 0.5f,
+                centerX + buttonWidth * 0.5f,
+                centerY + buttonHeight * 0.5f);
 
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(pressed ? 0xCFFFFFFF : 0x65000000);
-        canvas.drawCircle(centerX, centerY, radius, paint);
+        paint.setColor(menuMode ? 0xEFFFFFFF : 0xB0000000);
+        canvas.drawRoundRect(bounds, buttonHeight * 0.45f,
+                buttonHeight * 0.45f, paint);
 
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1f, radius * 0.075f));
-        paint.setColor(pressed ? 0xFFFFFFFF : 0xBFFFFFFF);
-        canvas.drawCircle(centerX, centerY, radius, paint);
+        paint.setStrokeWidth(Math.max(1.5f, buttonHeight * 0.055f));
+        paint.setColor(0xFFFFFFFF);
+        canvas.drawRoundRect(bounds, buttonHeight * 0.45f,
+                buttonHeight * 0.45f, paint);
 
         paint.setStyle(Paint.Style.FILL);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        paint.setTextSize(radius * 0.9f);
-        paint.setColor(pressed ? 0xFF202020 : 0xFFFFFFFF);
+        paint.setTextSize(buttonHeight * 0.48f);
+        paint.setColor(menuMode ? 0xFF202020 : 0xFFFFFFFF);
+        String label = menuMode ? "GAME" : "MENU";
         float textY = centerY - (paint.ascent() + paint.descent()) * 0.5f;
         canvas.drawText(label, centerX - paint.measureText(label) * 0.5f, textY, paint);
     }
@@ -178,6 +213,60 @@ public final class VirtualGamepadView extends View {
         canvas.drawText(label, centerX - paint.measureText(label) * 0.5f, textY, paint);
     }
 
+    private float joystickRadius() {
+        return Math.min(getHeight() * 0.135f, getWidth() * 0.095f);
+    }
+
+    private float joystickCenterX() {
+        float width = getWidth();
+        float height = getHeight();
+        float gameWidth = Math.min(width, height * (4f / 3f));
+        float leftMargin = (width - gameWidth) * 0.5f;
+        float radius = joystickRadius();
+        float proposed = leftMargin + gameWidth * 0.06f;
+        return Math.max(radius + 8f, Math.min(proposed, width * 0.32f));
+    }
+
+    private float actionButtonRadius() {
+        float height = getHeight();
+        float gameWidth = Math.min(getWidth(), height * (4f / 3f));
+        float rightMargin = (getWidth() - gameWidth) * 0.5f;
+        float desired = height * 0.078f;
+        if (rightMargin > 0f) {
+            return Math.min(desired, Math.max(height * 0.043f, rightMargin * 0.19f));
+        }
+        return Math.min(desired, height * 0.07f);
+    }
+
+    private float actionClusterCenterX() {
+        float width = getWidth();
+        float height = getHeight();
+        float gameWidth = Math.min(width, height * (4f / 3f));
+        float rightMargin = (width - gameWidth) * 0.5f;
+        return rightMargin >= height * 0.10f
+                ? width - rightMargin * 0.52f
+                : width * 0.86f;
+    }
+
+    private float menuButtonWidth() {
+        float width = getWidth();
+        float height = getHeight();
+        float gameWidth = Math.min(width, height * (4f / 3f));
+        float rightMargin = (width - gameWidth) * 0.5f;
+        if (rightMargin >= height * 0.10f) {
+            return Math.min(height * 0.27f, rightMargin * 0.72f);
+        }
+        return Math.min(width * 0.14f, height * 0.18f);
+    }
+
+    private float menuButtonCenterX() {
+        float width = getWidth();
+        float height = getHeight();
+        float gameWidth = Math.min(width, height * (4f / 3f));
+        float rightMargin = (width - gameWidth) * 0.5f;
+        return rightMargin >= height * 0.10f ? width - rightMargin * 0.52f : width * 0.88f;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
@@ -189,6 +278,7 @@ public final class VirtualGamepadView extends View {
                 int pointerId = event.getPointerId(actionIndex);
                 float x = event.getX(actionIndex);
                 float y = event.getY(actionIndex);
+
                 if (isMenuButtonAt(x, y)) {
                     boolean alreadyPressed = !menuPointers.isEmpty();
                     menuPointers.add(pointerId);
@@ -196,28 +286,29 @@ public final class VirtualGamepadView extends View {
                     if (!alreadyPressed) {
                         toggleMenuMode();
                     }
+                } else if (joystickPointerId == -1 && isJoystickTouchAt(x, y)) {
+                    joystickPointerId = pointerId;
+                    updateJoystick(x, y);
                 } else {
-                    updatePointer(pointerId, x, y);
+                    updateButtonPointer(pointerId, x, y);
                 }
                 break;
             }
 
             case MotionEvent.ACTION_MOVE:
-                updateAllPointers(event, -1);
+                updateAllPointers(event);
                 break;
 
             case MotionEvent.ACTION_POINTER_UP: {
                 int pointerId = event.getPointerId(actionIndex);
-                pointerKeys.remove(pointerId);
-                menuPointers.remove(pointerId);
-                updateAllPointers(event, actionIndex);
+                releasePointer(pointerId);
+                updateAllPointers(event);
                 break;
             }
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                pointerKeys.clear();
-                menuPointers.clear();
+                releaseAllPointers();
                 break;
 
             default:
@@ -230,28 +321,62 @@ public final class VirtualGamepadView extends View {
     }
 
     private boolean isMenuButtonAt(float x, float y) {
-        float width = getWidth();
-        float height = getHeight();
-        float hitWidth = menuButtonWidth(width, height) * 0.60f;
-        float hitHeight = height * 0.07f;
-        return isInsideRect(x, y, width * 0.90f, height * 0.13f,
-                hitWidth, hitHeight);
+        float centerX = menuButtonCenterX();
+        float centerY = getHeight() * 0.13f;
+        float halfWidth = menuButtonWidth() * 0.62f;
+        float halfHeight = getHeight() * 0.07f;
+        return isInsideRect(x, y, centerX, centerY, halfWidth, halfHeight);
     }
 
-    private void updateAllPointers(MotionEvent event, int excludedIndex) {
+    private boolean isJoystickTouchAt(float x, float y) {
+        return isInsideCircle(x, y, joystickCenterX(), getHeight() * 0.72f,
+                joystickRadius() * 1.18f);
+    }
+
+    private void updateAllPointers(MotionEvent event) {
         for (int i = 0; i < event.getPointerCount(); i++) {
-            if (i == excludedIndex) {
-                continue;
-            }
             int pointerId = event.getPointerId(i);
-            if (!menuPointers.contains(pointerId)) {
-                updatePointer(pointerId, event.getX(i), event.getY(i));
+            if (pointerId == joystickPointerId) {
+                updateJoystick(event.getX(i), event.getY(i));
+            } else if (!menuPointers.contains(pointerId)) {
+                updateButtonPointer(pointerId, event.getX(i), event.getY(i));
             }
         }
     }
 
-    private void updatePointer(int pointerId, float x, float y) {
-        Set<Integer> keys = findKeysAt(x, y);
+    private void updateJoystick(float x, float y) {
+        float dx = x - joystickCenterX();
+        float dy = y - getHeight() * 0.72f;
+        float maxOffset = joystickRadius() * 0.42f;
+        float distance = (float) Math.sqrt(dx * dx + dy * dy);
+
+        if (distance > maxOffset && distance > 0f) {
+            float scale = maxOffset / distance;
+            dx *= scale;
+            dy *= scale;
+            distance = maxOffset;
+        }
+
+        joystickOffsetX = dx;
+        joystickOffsetY = dy;
+        joystickKeys.clear();
+
+        float deadZone = joystickRadius() * 0.20f;
+        if (distance <= deadZone) {
+            return;
+        }
+
+        // Eight-way arcade directions with a small neutral dead zone.
+        if (Math.abs(dx) >= Math.abs(dy) * 0.48f) {
+            joystickKeys.add(dx < 0f ? KEY_LEFT : KEY_RIGHT);
+        }
+        if (Math.abs(dy) >= Math.abs(dx) * 0.48f) {
+            joystickKeys.add(dy < 0f ? KEY_UP : KEY_DOWN);
+        }
+    }
+
+    private void updateButtonPointer(int pointerId, float x, float y) {
+        Set<Integer> keys = findButtonsAt(x, y);
         if (keys.isEmpty()) {
             pointerKeys.remove(pointerId);
         } else {
@@ -259,71 +384,64 @@ public final class VirtualGamepadView extends View {
         }
     }
 
-    private Set<Integer> findKeysAt(float x, float y) {
-        Set<Integer> result = new HashSet<>();
-        float width = getWidth();
-        float height = getHeight();
-        if (width <= 0f || height <= 0f) {
-            return result;
+    private Set<Integer> findButtonsAt(float x, float y) {
+        Set<Integer> keys = new HashSet<>();
+        float centerX = actionClusterCenterX();
+        float radius = actionButtonRadius();
+        float middleY = getHeight() * 0.62f;
+        float sideOffset = radius * 1.58f;
+
+        if (isInsideCircle(x, y, centerX, getHeight() * 0.45f, radius * 1.18f)) {
+            keys.add(KEY_A);
+            keys.add(KEY_D);
+        }
+        if (isInsideCircle(x, y, centerX - sideOffset, middleY, radius * 1.18f)) {
+            keys.add(KEY_A);
+        }
+        if (isInsideCircle(x, y, centerX + sideOffset, middleY, radius * 1.18f)) {
+            keys.add(KEY_D);
+        }
+        if (isInsideCircle(x, y, centerX, getHeight() * 0.79f, radius * 1.18f)) {
+            keys.add(KEY_A);
+            keys.add(KEY_B);
         }
 
-        // A circular directional zone supports diagonal directions as well.
-        float dpadX = width * 0.15f;
-        float dpadY = height * 0.75f;
-        float deltaX = x - dpadX;
-        float deltaY = y - dpadY;
-        float dpadExtent = height * 0.19f;
-        if ((deltaX * deltaX) + (deltaY * deltaY) <= dpadExtent * dpadExtent) {
-            float threshold = height * 0.032f;
-            if (Math.abs(deltaX) > threshold
-                    && Math.abs(deltaX) >= Math.abs(deltaY) * 0.5f) {
-                result.add(deltaX < 0f ? KEY_LEFT : KEY_RIGHT);
-            }
-            if (Math.abs(deltaY) > threshold
-                    && Math.abs(deltaY) >= Math.abs(deltaX) * 0.5f) {
-                result.add(deltaY < 0f ? KEY_UP : KEY_DOWN);
-            }
-        }
-
-        float actionY = height * 0.75f;
-        float actionRadius = Math.min(height * 0.072f, width * 0.035f) * 1.3f;
-        for (int i = 0; i < ACTION_KEYS.length; i++) {
-            float actionX = width * ACTION_X_RATIOS[i];
-            if (isInsideCircle(x, y, actionX, actionY, actionRadius)) {
-                result.add(ACTION_KEYS[i]);
-            }
-        }
-
-        float utilityY = height * 0.91f;
-        float utilityHeight = height * 0.064f;
-        float utilityWidth = height * 0.16f;
-        if (isInsideRect(x, y, width * 0.48f, utilityY,
+        float utilityY = getHeight() * 0.91f;
+        float utilityHeight = getHeight() * 0.064f;
+        float utilityWidth = getHeight() * 0.16f;
+        if (isInsideRect(x, y, getWidth() * 0.48f, utilityY,
                 utilityWidth * 0.5f, utilityHeight * 0.65f)) {
-            result.add(menuMode ? KEY_MENU_SELECT : KEY_START);
+            keys.add(menuMode ? KEY_MENU_SELECT : KEY_START);
         }
-        if (isInsideRect(x, y, width * 0.59f, utilityY,
+        if (isInsideRect(x, y, getWidth() * 0.59f, utilityY,
                 utilityWidth * 0.5f, utilityHeight * 0.65f)) {
-            result.add(menuMode ? KEY_MENU_BACK : KEY_COIN);
+            keys.add(menuMode ? KEY_MENU_BACK : KEY_COIN);
         }
-
-        return result;
+        return keys;
     }
 
-    private static boolean isInsideCircle(float x, float y, float centerX,
-                                          float centerY, float radius) {
-        float deltaX = x - centerX;
-        float deltaY = y - centerY;
-        return (deltaX * deltaX) + (deltaY * deltaY) <= radius * radius;
+    private void releasePointer(int pointerId) {
+        pointerKeys.remove(pointerId);
+        menuPointers.remove(pointerId);
+        if (pointerId == joystickPointerId) {
+            joystickPointerId = -1;
+            joystickOffsetX = 0f;
+            joystickOffsetY = 0f;
+            joystickKeys.clear();
+        }
     }
 
-    private static boolean isInsideRect(float x, float y, float centerX,
-                                        float centerY, float halfWidth, float halfHeight) {
-        return Math.abs(x - centerX) <= halfWidth
-                && Math.abs(y - centerY) <= halfHeight;
+    private void releaseAllPointers() {
+        pointerKeys.clear();
+        menuPointers.clear();
+        joystickPointerId = -1;
+        joystickOffsetX = 0f;
+        joystickOffsetY = 0f;
+        joystickKeys.clear();
     }
 
     private void toggleMenuMode() {
-        releasePressedKeys();
+        releaseActiveKeys();
         menuMode = !menuMode;
         if (!SDLActivity.mBrokenLibraries) {
             SDLActivity.onNativeKeyDown(KEY_MENU);
@@ -332,12 +450,16 @@ public final class VirtualGamepadView extends View {
         invalidate();
     }
 
+    private boolean isChordPressed(int first, int second) {
+        return pressedKeys.contains(first) && pressedKeys.contains(second);
+    }
+
     private void synchronizeNativeKeys() {
-        Set<Integer> nextPressedKeys = new HashSet<>();
+        Set<Integer> nextPressedKeys = new HashSet<>(joystickKeys);
         for (int i = 0; i < pointerKeys.size(); i++) {
-            Set<Integer> pointerSet = pointerKeys.valueAt(i);
-            if (pointerSet != null) {
-                nextPressedKeys.addAll(pointerSet);
+            Set<Integer> keys = pointerKeys.valueAt(i);
+            if (keys != null) {
+                nextPressedKeys.addAll(keys);
             }
         }
 
@@ -358,8 +480,8 @@ public final class VirtualGamepadView extends View {
         pressedKeys.addAll(nextPressedKeys);
     }
 
-    private void releasePressedKeys() {
-        pointerKeys.clear();
+    private void releaseActiveKeys() {
+        releaseAllPointers();
         if (!SDLActivity.mBrokenLibraries) {
             for (Integer keyCode : pressedKeys) {
                 SDLActivity.onNativeKeyUp(keyCode);
@@ -368,9 +490,21 @@ public final class VirtualGamepadView extends View {
         pressedKeys.clear();
     }
 
+    private static boolean isInsideCircle(float x, float y, float centerX,
+                                          float centerY, float radius) {
+        float dx = x - centerX;
+        float dy = y - centerY;
+        return dx * dx + dy * dy <= radius * radius;
+    }
+
+    private static boolean isInsideRect(float x, float y, float centerX, float centerY,
+                                        float halfWidth, float halfHeight) {
+        return Math.abs(x - centerX) <= halfWidth
+                && Math.abs(y - centerY) <= halfHeight;
+    }
+
     public void releaseAllKeys() {
-        releasePressedKeys();
-        menuPointers.clear();
+        releaseActiveKeys();
         invalidate();
     }
 }
