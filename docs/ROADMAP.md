@@ -17,9 +17,9 @@ The order is intentionally conservative: prove the native emulator path before i
 
 ## Phase 2 — Input and combo recording
 - [ ] Identify the correct frame-synchronous input hook in the integrated runtime.
-- [ ] Capture real gameplay input without changing the game's timing.
-- [ ] Define and test the versioned combo file format.
-- [ ] Add save, rename, delete and import/export for combos.
+- [x] Add a MAME Lua frame-notifier recorder prototype.\n- [ ] Verify input mapping and recording against real Neo Geo gameplay before connecting it to the Android library.
+- [x] Define the versioned combo file format and JSON codec.
+- [x] Add private local save, load, list and delete storage APIs.\n- [ ] Add rename and user-facing import/export.
 
 ## Phase 3 — Internal combo playback
 - [ ] Replay saved input events at frame boundaries.
