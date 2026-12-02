@@ -8,13 +8,13 @@ Keep the emulation core, combo format and Android macro playback independent. A 
 
 ### 1. Android application
 
-Owns the game library, file selection, configuration, game activity lifecycle, virtual gamepad, in-game MAME menu access, overlay permission flow and combo browser.
+Owns the game library, file selection, configuration, game activity lifecycle, eight-way virtual arcade stick, A/D and AD/AB controls, in-game MAME menu access, overlay permission flow and combo browser.
 
 ### 2. Neo Geo emulation runtime
 
 The first runtime is built from pinned MAME 0.289 and SDL2 2.26.3 sources for Android ARM64, with Android API 26 as the minimum. The initial driver scope is Neo Geo only.
 
-The Android app must not ship the full set of unrelated MAME systems.
+The Android app must not ship the full set of unrelated MAME systems. The launch arguments include `-ui_active` so MAME's UI keys remain active above an emulated keyboard.
 
 ### 3. Frame-based input recorder
 
