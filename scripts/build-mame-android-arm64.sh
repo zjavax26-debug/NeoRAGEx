@@ -24,12 +24,49 @@ make -C "$MAME_SOURCE_DIR" \
   "-j$BUILD_JOBS"
 
 NATIVE_LIB_DIR="$MAME_SOURCE_DIR/android-project/app/src/main/libs/arm64-v8a"
+LLVM_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+STRIP_TOOL="$LLVM_BIN/llvm-strip"
+READELF_TOOL="$LLVM_BIN/llvm-readelf"
+
+if [[ ! -x "$STRIP_TOOL" || ! -x "$READELF_TOOL" ]]; then
+  echo "NDK llvm-strip/llvm-readelf tools were not found." >&2
+  exit 1
+fi
+
 for library in libmain.so libSDL2.so libc++_shared.so; do
   if [[ ! -s "$NATIVE_LIB_DIR/$library" ]]; then
     echo "Expected native library was not produced: $NATIVE_LIB_DIR/$library" >&2
     exit 1
   fi
+  echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+  "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -q "\\.debug_"; then
+    echo "Debug sections remain after stripping: $library" >&2
+    exit 1
+  fi
+  echo "After strip:  $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
 done
+
+# SDLActivity resolves this exported C entry point at runtime using dlsym.
+if ! "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -Eq '[[:space:]]SDL_maincp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libSDL2.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libc++_shared.so" native-libs/arm64-v8a/
+
+cat > native-libs/BUILD-INFO.txt <<EOF
+MAME version: 0.289 (tag mame0289)
+SDL version: 2.26.3
+Android ABI: arm64-v8a
+Minimum Android API target for SDL: 26
+Driver source selection: $MAME_SOURCES
+Build profile: Release
+EOF
+
+echo "Native Neo Geo libraries prepared:"
+ls -lh native-libs/arm64-v8a
+; then
+  echo "SDL_main is not exported from libmain.so after stripping." >&2
+  exit 1
+fi
 
 mkdir -p native-libs/arm64-v8a
 cp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
