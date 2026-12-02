@@ -156,7 +156,7 @@ public final class MainActivity extends Activity {
     private Button createButton(String text, boolean primary) {
         Button button = new Button(this);
         button.setText(text);
-        button.setTextAllCaps(false);
+        button.setAllCaps(false);
         button.setTextSize(14);
         button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         button.setTextColor(primary ? backgroundColor : primaryText);
