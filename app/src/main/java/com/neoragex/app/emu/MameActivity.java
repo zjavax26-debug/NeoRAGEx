@@ -36,7 +36,6 @@ public final class MameActivity extends SDLActivity {
     protected String[] getArguments() {
         File root = getFilesDir();
         File roms = childDirectory(root, "roms");
-        File home = childDirectory(root, "mame-home");
         File config = childDirectory(root, "config");
         File nvram = childDirectory(root, "nvram");
         File snapshots = childDirectory(root, "snapshots");
@@ -44,7 +43,7 @@ public final class MameActivity extends SDLActivity {
 
         return new String[] {
                 "-rompath", roms.getAbsolutePath(),
-                "-homepath", home.getAbsolutePath(),
+                "-homepath", root.getAbsolutePath(),
                 "-cfg_directory", config.getAbsolutePath(),
                 "-nvram_directory", nvram.getAbsolutePath(),
                 "-snapshot_directory", snapshots.getAbsolutePath(),
@@ -57,7 +56,6 @@ public final class MameActivity extends SDLActivity {
     private void prepareDirectories() {
         File root = getFilesDir();
         childDirectory(root, "roms");
-        childDirectory(root, "mame-home");
         childDirectory(root, "config");
         childDirectory(root, "nvram");
         childDirectory(root, "snapshots");
