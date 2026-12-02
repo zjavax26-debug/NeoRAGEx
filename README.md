@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** early prototype. The Android shell, combo data model/library, MAME Lua recording prototype and an ARM64 MAME native build are in place. The app does not launch games yet; runtime integration and on-device validation remain.
+> **Status:** early prototype. The Android launcher now imports MAME ROM ZIP archives, recognizes the Neo Geo BIOS archive (`neogeo.zip`), lists games and passes the selected MAME short name to the SDL/MAME activity. The MAME 0.289 / SDL2 2.26.3 ARM64 build and integrated-APK workflows are being validated. A working game launch has not yet been confirmed on a device.
 
 ## Project goals
 
@@ -19,9 +19,9 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 
 | Component | Responsibility |
 | --- | --- |
-| Android app | ROM/library UI, settings, game screen and lifecycle |
+| Android app | ROM ZIP import and library, BIOS recognition, game selection, settings and activity lifecycle |
 | Neo Geo runtime | MAME-derived Neo Geo emulation, video, audio and controls |
-| Combo recorder | Capture the effective Neo Geo input state on each emulated frame (Android recorder model and MAME Lua prototype added) |
+| Combo recorder | Capture the effective Neo Geo input state on each emulated frame (MAME Lua prototype added) |
 | Combo library | Store, name, import and export recorded sequences |
 | Internal player | Replay a sequence at the emulation frame boundary |
 | External macro overlay | Map recorded controls to touch locations in another app |
@@ -30,9 +30,9 @@ The internal recorder and player will use a device-independent format. The exter
 
 ## Build
 
-The Android shell uses Java and the Android Gradle Plugin. The native MAME/SDL runtime is not integrated yet.
+The Android app uses Java and the Android Gradle Plugin. The native MAME/SDL runtime is built separately and is not stored in the repository.
 
-Requirements for the Android shell:
+Requirements:
 
 - JDK 17
 - Android SDK Platform 36
@@ -44,19 +44,27 @@ From the repository root, run:
 gradle assembleDebug
 ```
 
-The debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`.
+The local debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`. This command builds the Android shell; it does not fetch or package the MAME native libraries.
 
-A GitHub Actions workflow builds the shell and uploads the debug APK as an artifact.
+GitHub Actions provides two distinct artifacts:
+
+- **`NeoRAGEx-shell-debug`** — Android interface and ROM library only. It does not contain the MAME runtime, and the app warns instead of trying to launch a game.
+- **`NeoRAGEx-debug-ARM64`** — the integrated debug APK, produced only after the ARM64 native build succeeds. It includes `libmain.so`, `libSDL2.so` and `libc++_shared.so`.
+
+The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated runtime still requires device testing.
 
 ## ROMs and BIOS
 
-No game ROMs, BIOS images, or copyrighted game data are included. Users must supply files they are legally entitled to use. The BIOS and ROM loading requirements will be documented when the emulation core is integrated.
+No game ROMs, BIOS images, or copyrighted game data are included. Users must supply files they are legally entitled to use.
+
+The current library imports MAME-style ZIP archives using the game short name as the filename (for example, `kof2002.zip`). The Neo Geo BIOS archive must be named `neogeo.zip`. Files are copied into the app's private storage. The current import flow checks names and extensions; it does not verify archive contents or guarantee compatibility with every game, hack or bootleg.
 
 ## Important implementation notes
 
-- The MAME source is large; it will be fetched as a pinned upstream source revision during the native integration stage rather than copied wholesale into this repository.
+- The MAME source is fetched as a pinned upstream source revision during the native build rather than copied wholesale into this repository.
 - The first native milestone is a minimal ARM64 Neo Geo build. Additional ABIs will be considered after device testing.
 - Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
+- Combo capture has a MAME Lua frame-notifier prototype; input mapping and saved files still need validation during real gameplay. Internal combo playback is not implemented yet.
 
 ## License
 
