@@ -9,6 +9,8 @@ NeoRAGEx stores recordings as versioned JSON files using the `.ngcombo.json` ext
 - Events are ordered snapshots of the complete button state, not individual press/release commands.
 - An event changes the active state at its frame. Buttons stay held until the next event.
 - Multiple buttons can be held together in one event.
+- `SELECT` represents the Neo Geo AES controller's Select input; `COIN` represents an arcade credit input. They are separate logical controls.
+- MAME's first and second arcade coin slots are captured as Player 1 `COIN` and Player 2 `COIN`, respectively.
 - Redundant states are omitted by the recorder. Playback starts with no buttons held and releases every button when the sequence ends.
 
 ## Example
@@ -22,14 +24,16 @@ NeoRAGEx stores recordings as versioned JSON files using the `.ngcombo.json` ext
   "name": "Example combo",
   "player": 1,
   "frameRateHz": 59.1856,
-  "durationFrames": 18,
+  "durationFrames": 22,
   "events": [
-    { "frame": 0, "buttons": ["DOWN"] },
-    { "frame": 4, "buttons": ["DOWN", "RIGHT"] },
-    { "frame": 8, "buttons": ["RIGHT"] },
-    { "frame": 10, "buttons": ["RIGHT", "A", "C"] },
+    { "frame": 0, "buttons": ["COIN"] },
+    { "frame": 2, "buttons": [] },
+    { "frame": 4, "buttons": ["DOWN"] },
+    { "frame": 8, "buttons": ["DOWN", "RIGHT"] },
+    { "frame": 17, "buttons": ["RIGHT"] },
+    { "frame": 14, "buttons": ["RIGHT", "A", "C"] },
     { "frame": 12, "buttons": ["RIGHT"] },
-    { "frame": 15, "buttons": [] }
+    { "frame": 20, "buttons": [] }
   ]
 }
 ```
