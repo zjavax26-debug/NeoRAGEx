@@ -13,9 +13,10 @@ The order is intentionally conservative: prove the native emulator path before i
 
 ## Phase 1 — Neo Geo runtime feasibility
 - [x] Pin MAME 0.289 and SDL2 2.26.3 for the first ARM64 target.
-- [ ] Build and verify the smallest Neo Geo-only ARM64 target, including the exported SDL entry point.
+- [x] Build and verify a Neo Geo-only ARM64 target, including the exported SDL entry point.
 - [x] Add a conditional GitHub Actions workflow to package native libraries in an ARM64 debug APK after a successful native build.
-- [ ] Package the verified native runtime into the Android application.
+- [x] Package the verified native runtime into an integrated ARM64 debug APK.
+- The first integrated APK uses an unstripped native artifact; a smaller stripped build is being revalidated before it replaces the bootstrap artifact.
 - [ ] Open a legally obtained Neo Geo game and verify video, audio and controls.
 - [ ] Measure APK size, memory use and performance on a real Android 8+ device.
 
