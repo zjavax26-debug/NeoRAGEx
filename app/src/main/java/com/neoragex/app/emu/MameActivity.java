@@ -70,7 +70,10 @@ public final class MameActivity extends SDLActivity {
                 "-snapshot_directory", snapshots.getAbsolutePath(),
                 "-pluginspath", plugins.getAbsolutePath(),
                 "-plugins",
-                "-plugin", "neoragexcombo"
+                "-plugin", "neoragexcombo",
+                // MAME otherwise starts with UI controls disabled when the
+                // emulated system exposes keyboard inputs.
+                "-ui_active"
         };
 
         String gameId = getIntent().getStringExtra(EXTRA_GAME_ID);
