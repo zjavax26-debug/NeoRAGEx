@@ -29,7 +29,7 @@ public final class ComboLibrary {
         if (context == null) {
             throw new IllegalArgumentException("context cannot be null");
         }
-        directory = new File(context.getFilesDir(), "combos");
+        directory = new File(context.getFilesDir(), "neoragex-combos");
         if (!directory.exists() && !directory.mkdirs()) {
             throw new IOException("Could not create combo library directory");
         }
@@ -93,7 +93,7 @@ public final class ComboLibrary {
     }
 
     private File fileFor(String id) {
-        if (id == null || !id.matches("[a-f0-9]{32}")) {
+        if (id == null || !id.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,127}")) {
             throw new IllegalArgumentException("Invalid combo ID");
         }
         return new File(directory, id + FILE_SUFFIX);
