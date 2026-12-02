@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** The integrated ARM64 debug APK has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The original touch controls were also confirmed working. The controller is now being changed to an arcade-style virtual joystick with A, D, AD and AB controls; the revised layout and the MAME in-game menu need device verification. AD and AB currently send simultaneous button chords and will become saved-macro slots when frame-based playback is implemented.
+> **Status:** The integrated ARM64 debug APK has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The original touch controls were also confirmed working. The controller now uses an arcade-style virtual joystick with A, D, AD and CB controls. AD sends A+D, while CB sends C+B; both are temporary chords until saved-macro playback is implemented. The in-game MAME menu still needs device verification.
 
 ## Project goals
 
@@ -64,7 +64,7 @@ The current library imports MAME-style ZIP archives using the game short name as
 
 - The MAME source is fetched as a pinned upstream source revision during the native build rather than copied wholesale into this repository.
 - The first native target is a minimal ARM64 Neo Geo build. Additional ABIs will be considered after device testing.
-- The touch controller uses MAME's default Player 1 keyboard bindings. Its left virtual arcade stick sends eight-way directional input. The right cluster contains individual A/D controls and temporary AD/AB chord buttons. The **MENU/GAME** button sends Tab; MAME is launched with `-ui_active` so UI controls are available over the emulated system. While menu mode is active, the Start and Coin positions become **OK** and **BACK** for menu navigation.
+- The touch controller uses MAME's default Player 1 keyboard bindings. Its left virtual arcade stick sends eight-way directional input. The right cluster contains individual A/D controls and temporary AD/AB chord buttons. The **MENU/GAME** button holds Tab for the duration of the touch so the emulation loop can sample the key. MAME is launched with `-ui_active` so UI controls are available over the emulated system. While menu mode is active, the Start and Coin positions become **OK** and **BACK** for menu navigation. The actual menu opening still needs device verification.
 - Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
 - Combo recording uses MAME's documented frame-complete notifier and per-screen frame counter. Input mapping, file creation and timing still require real-gameplay validation.
 - The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input. MAME writes recordings into the same app-private `neoragex-combos` folder used by the Java combo library.
