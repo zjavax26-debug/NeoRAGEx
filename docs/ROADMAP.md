@@ -11,14 +11,16 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Add MAME ZIP import, a basic game library and Neo Geo BIOS recognition.
 - [x] Pass a selected game short name to the MAME activity.
 
-## Phase 1 — Neo Geo runtime feasibility
+## Phase 1 — Neo Geo runtime and gameplay controls
 - [x] Pin MAME 0.289 and SDL2 2.26.3 for the first ARM64 target.
 - [x] Build and verify a Neo Geo-only ARM64 target, including the exported SDL entry point.
 - [x] Add a conditional GitHub Actions workflow to package native libraries in an ARM64 debug APK after a successful native build.
 - [x] Package the verified native runtime into an integrated ARM64 debug APK.
-- The first integrated APK uses an unstripped native artifact; a smaller stripped build is being revalidated before it replaces the bootstrap artifact.
-- [ ] Open a legally obtained Neo Geo game and verify video, audio and controls.
+- [x] Launch several legally obtained Neo Geo ROMs and confirm video and audio on the user's Android device.
+- [x] Add an initial on-screen controller using MAME's default Player 1 keyboard bindings.
+- [ ] Verify directional input, all four action buttons, Start and Coin in real gameplay on the device.
 - [ ] Measure APK size, memory use and performance on a real Android 8+ device.
+- The first APK tested on-device used unstripped native libraries. A smaller stripped native runtime has since passed the SDL entry-point check; the next integrated package should use that artifact.
 
 ## Phase 2 — Input and combo recording
 - [ ] Identify the correct frame-synchronous input hook in the integrated runtime.

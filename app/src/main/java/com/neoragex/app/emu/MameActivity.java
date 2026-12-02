@@ -2,6 +2,8 @@ package com.neoragex.app.emu;
 
 import android.os.Bundle;
 import android.util.Log;
+import android.view.ViewGroup;
+import android.widget.RelativeLayout;
 
 import org.libsdl.app.SDLActivity;
 
@@ -16,6 +18,8 @@ public final class MameActivity extends SDLActivity {
     private static final String TAG = "NeoRAGEx.MAME";
     private static final String PLUGIN_ASSET_ROOT = "neoragex-plugins";
 
+    private VirtualGamepadView gamepadView;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         prepareDirectories();
@@ -25,6 +29,24 @@ public final class MameActivity extends SDLActivity {
             Log.e(TAG, "Could not install the combo recorder plugin", exception);
         }
         super.onCreate(savedInstanceState);
+
+        // Add the transparent controller above the SDL surface. It forwards
+        // Android key codes to SDL, where MAME applies its standard bindings.
+        if (!mBrokenLibraries && mLayout != null) {
+            gamepadView = new VirtualGamepadView(this);
+            RelativeLayout.LayoutParams overlayParams = new RelativeLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+            mLayout.addView(gamepadView, overlayParams);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (gamepadView != null) {
+            gamepadView.releaseAllKeys();
+        }
+        super.onPause();
     }
 
     @Override
