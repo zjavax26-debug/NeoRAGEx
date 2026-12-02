@@ -69,17 +69,8 @@ public final class VirtualGamepadView extends View {
 
         drawArcadeJoystick(canvas);
         drawActionCluster(canvas);
+        drawTopUtilityButtons(canvas);
         drawMenuButton(canvas);
-
-        float utilityY = height * 0.91f;
-        float utilityHeight = height * 0.064f;
-        float utilityWidth = height * 0.16f;
-        drawPillButton(canvas, width * 0.48f, utilityY, utilityWidth, utilityHeight,
-                menuMode ? "OK" : "START",
-                menuMode ? KEY_MENU_SELECT : KEY_START);
-        drawPillButton(canvas, width * 0.59f, utilityY, utilityWidth, utilityHeight,
-                menuMode ? "BACK" : "COIN",
-                menuMode ? KEY_MENU_BACK : KEY_COIN);
     }
 
     private void drawArcadeJoystick(Canvas canvas) {
@@ -162,9 +153,9 @@ public final class VirtualGamepadView extends View {
         float width = getWidth();
         float height = getHeight();
         float centerX = menuButtonCenterX();
-        float centerY = height * 0.13f;
+        float centerY = menuButtonCenterY();
         float buttonWidth = menuButtonWidth();
-        float buttonHeight = height * 0.085f;
+        float buttonHeight = menuButtonHeight();
         RectF bounds = new RectF(centerX - buttonWidth * 0.5f,
                 centerY - buttonHeight * 0.5f,
                 centerX + buttonWidth * 0.5f,
@@ -248,23 +239,56 @@ public final class VirtualGamepadView extends View {
                 : width * 0.86f;
     }
 
-    private float menuButtonWidth() {
+    private float leftSideMargin() {
         float width = getWidth();
+        float gameWidth = Math.min(width, getHeight() * (4f / 3f));
+        return (width - gameWidth) * 0.5f;
+    }
+
+    private float utilityButtonWidth() {
+        float margin = leftSideMargin();
         float height = getHeight();
-        float gameWidth = Math.min(width, height * (4f / 3f));
-        float rightMargin = (width - gameWidth) * 0.5f;
-        if (rightMargin >= height * 0.10f) {
-            return Math.min(height * 0.27f, rightMargin * 0.72f);
+        return margin >= height * 0.10f
+                ? Math.min(height * 0.18f, margin * 0.42f)
+                : Math.min(height * 0.16f, getWidth() * 0.12f);
+    }
+
+    private float utilityButtonCenterX(boolean coin) {
+        float margin = leftSideMargin();
+        if (margin >= getHeight() * 0.10f) {
+            return margin * (coin ? 0.70f : 0.22f);
         }
-        return Math.min(width * 0.14f, height * 0.18f);
+        return getWidth() * (coin ? 0.23f : 0.10f);
+    }
+
+    private float utilityButtonCenterY() {
+        return getHeight() * 0.13f;
+    }
+
+    private void drawTopUtilityButtons(Canvas canvas) {
+        float buttonWidth = utilityButtonWidth();
+        float buttonHeight = getHeight() * 0.062f;
+        float centerY = utilityButtonCenterY();
+        drawPillButton(canvas, utilityButtonCenterX(false), centerY,
+                buttonWidth, buttonHeight, "START", KEY_START);
+        drawPillButton(canvas, utilityButtonCenterX(true), centerY,
+                buttonWidth, buttonHeight, "COIN", KEY_COIN);
+    }
+
+    private float menuButtonWidth() {
+        return Math.min(getHeight() * 0.20f, getWidth() * 0.16f);
+    }
+
+    private float menuButtonHeight() {
+        return getHeight() * 0.062f;
     }
 
     private float menuButtonCenterX() {
-        float width = getWidth();
-        float height = getHeight();
-        float gameWidth = Math.min(width, height * (4f / 3f));
-        float rightMargin = (width - gameWidth) * 0.5f;
-        return rightMargin >= height * 0.10f ? width - rightMargin * 0.52f : width * 0.88f;
+        return getWidth() * 0.50f;
+    }
+
+    private float menuButtonCenterY() {
+        return getHeight() * 0.91f;
     }
 
     @Override
@@ -322,9 +346,9 @@ public final class VirtualGamepadView extends View {
 
     private boolean isMenuButtonAt(float x, float y) {
         float centerX = menuButtonCenterX();
-        float centerY = getHeight() * 0.13f;
+        float centerY = menuButtonCenterY();
         float halfWidth = menuButtonWidth() * 0.62f;
-        float halfHeight = getHeight() * 0.07f;
+        float halfHeight = menuButtonHeight() * 0.85f;
         return isInsideRect(x, y, centerX, centerY, halfWidth, halfHeight);
     }
 
@@ -409,16 +433,23 @@ public final class VirtualGamepadView extends View {
             keys.add(KEY_B);
         }
 
-        float utilityY = getHeight() * 0.91f;
-        float utilityHeight = getHeight() * 0.064f;
-        float utilityWidth = getHeight() * 0.16f;
-        if (isInsideRect(x, y, getWidth() * 0.48f, utilityY,
-                utilityWidth * 0.5f, utilityHeight * 0.65f)) {
-            keys.add(menuMode ? KEY_MENU_SELECT : KEY_START);
+        float utilityY = utilityButtonCenterY();
+        float utilityHeight = getHeight() * 0.062f;
+        float utilityWidth = utilityButtonWidth();
+        if (isInsideRect(x, y, utilityButtonCenterX(false), utilityY,
+                utilityWidth * 0.58f, utilityHeight * 0.70f)) {
+            keys.add(KEY_START);
         }
-        if (isInsideRect(x, y, getWidth() * 0.59f, utilityY,
-                utilityWidth * 0.5f, utilityHeight * 0.65f)) {
-            keys.add(menuMode ? KEY_MENU_BACK : KEY_COIN);
+        if (isInsideRect(x, y, utilityButtonCenterX(true), utilityY,
+                utilityWidth * 0.58f, utilityHeight * 0.70f)) {
+            keys.add(KEY_COIN);
+        }
+
+        float menuWidth = menuButtonWidth();
+        float menuHeight = menuButtonHeight();
+        if (isInsideRect(x, y, menuButtonCenterX(), menuButtonCenterY(),
+                menuWidth * 0.62f, menuHeight * 0.85f)) {
+            // Handled as a toggle on ACTION_DOWN, not as a held game key.
         }
         return keys;
     }
