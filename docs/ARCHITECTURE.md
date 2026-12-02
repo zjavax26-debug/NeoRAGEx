@@ -14,7 +14,7 @@ Owns the game library, file selection, configuration, game activity lifecycle, e
 
 The first runtime is built from pinned MAME 0.289 and SDL2 2.26.3 sources for Android ARM64, with Android API 26 as the minimum. The initial driver scope is Neo Geo only.
 
-The Android app must not ship the full set of unrelated MAME systems. The launch arguments include `-ui_active` so MAME's UI keys remain active above an emulated keyboard.
+The Android app must not ship the full set of unrelated MAME systems. The launch arguments include `-ui_active` so MAME's UI keys remain active above an emulated keyboard. The app copies MAME 0.289's `plugins/boot.lua` to the root of `pluginspath`; MAME scans plugin manifests from that path and the bootstrap starts enabled plugins. The `neoragexcombo` manifest is enabled by default.
 
 ### 3. Frame-based input recorder
 

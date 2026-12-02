@@ -28,13 +28,15 @@ The order is intentionally conservative: prove the native emulator path before i
 ## Phase 2 — Input and combo recording
 - [x] Select MAME's frame-complete notifier and screen frame counter as the initial recording hook.
 - [x] Add a MAME Lua frame-notifier recorder prototype.
-- [x] Add a MENU/GAME toggle and OK/BACK navigation to the touch controller so the MAME plugin menu can be reached without a keyboard.
+- [x] Add a MENU/GAME toggle and OK/BACK navigation to the touch controller.
+- [x] Bundle MAME 0.289's root `plugins/boot.lua` at the `pluginspath` root and enable `neoragexcombo` by default.
 - [x] Distinguish the AES Select control from the MVS Coin input in the combo format and recorder.
 - [ ] Verify that the recorder sees all four directions, A/B/C/D, Start, Select and Coin for actual gameplay.
 - [ ] Verify that recorded event frame offsets and hold/release transitions match gameplay.
 - [x] Add `-ui_active` to enable MAME UI controls over the emulated system.
 - [ ] Verify that the held MENU/TAB touch opens MAME's actual UI and that joystick/OK/BACK navigate it.
-- [ ] Open the MAME plugin menu from the touch interface and verify Start/Stop/Save works.
+- [ ] Confirm **Plugin Options** appears in the MAME main menu and contains **NeoRAGEx Combo Recorder**.
+- [ ] Open the recorder menu from the touch interface and verify Start/Stop/Save works.
 - [ ] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
 - [x] Define the versioned combo file format and JSON codec.
 - [x] Add private local save, load, list and delete storage APIs.

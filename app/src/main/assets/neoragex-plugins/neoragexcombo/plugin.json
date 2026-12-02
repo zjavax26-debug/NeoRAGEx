@@ -5,6 +5,6 @@
     "version": "0.2.0",
     "author": "NeoRAGEx contributors",
     "type": "plugin",
-    "start": "false"
+    "start": "true"
   }
 }

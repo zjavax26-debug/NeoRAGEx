@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "plugins/**"
+      - "app/src/main/assets/neoragex-plugins/**"
       - ".github/workflows/lua-plugin-check.yml"
   pull_request:
     branches: [main]
@@ -26,7 +27,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends lua5.4 jq
 
       - name: Check Lua syntax
-        run: luac5.4 -p plugins/neoragexcombo/init.lua
+        run: |
+          luac5.4 -p plugins/boot.lua
+          luac5.4 -p plugins/neoragexcombo/init.lua
+          luac5.4 -p app/src/main/assets/neoragex-plugins/boot.lua
+          luac5.4 -p app/src/main/assets/neoragex-plugins/neoragexcombo/init.lua
 
-      - name: Check plugin manifest
-        run: jq empty plugins/neoragexcombo/plugin.json
+      - name: Check plugin bootstrap and manifest packaging
+        run: |
+          test -s app/src/main/assets/neoragex-plugins/boot.lua
+          diff -q plugins/boot.lua app/src/main/assets/neoragex-plugins/boot.lua
+          diff -q plugins/neoragexcombo/init.lua app/src/main/assets/neoragex-plugins/neoragexcombo/init.lua
+          jq -e '.plugin.name == "neoragexcombo" and .plugin.start == "true"' plugins/neoragexcombo/plugin.json
+          jq -e '.plugin.name == "neoragexcombo" and .plugin.start == "true"' app/src/main/assets/neoragex-plugins/neoragexcombo/plugin.json
+          diff -q plugins/neoragexcombo/plugin.json app/src/main/assets/neoragex-plugins/neoragexcombo/plugin.json
