@@ -18,7 +18,9 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Package the verified native runtime into an integrated ARM64 debug APK.
 - [x] Launch several legally obtained Neo Geo ROMs and confirm video and audio on the user's Android device.
 - [x] Add an initial on-screen controller using MAME's default Player 1 keyboard bindings.
-- [x] Verify directional input, all four action buttons, Start and Coin in real gameplay on the device.
+- [x] Verify the original directional control, action buttons, Start and Coin in real gameplay on the device.
+- [x] Replace the button D-pad with an eight-way virtual arcade joystick and arrange A, D, AD and AB touch controls.
+- [ ] Verify the new joystick and A/D/AD/AB layout on the device.
 - [ ] Measure APK size, memory use and performance on a real Android 8+ device.
 - [x] Replace the bootstrap native runtime with the stripped ARM64 build and package a verified integrated debug APK (GitHub Actions artifact 15637340795, 2026-12-02).
 - [x] Regression-test the optimized integrated package and confirm the touch controls work on the device.
@@ -30,6 +32,8 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Distinguish the AES Select control from the MVS Coin input in the combo format and recorder.
 - [ ] Verify that the recorder sees all four directions, A/B/C/D, Start, Select and Coin for actual gameplay.
 - [ ] Verify that recorded event frame offsets and hold/release transitions match gameplay.
+- [x] Add `-ui_active` to enable MAME UI controls over the emulated system.
+- [ ] Verify that MENU opens MAME's actual UI and that joystick/OK/BACK navigate it.
 - [ ] Open the MAME plugin menu from the touch interface and verify Start/Stop/Save works.
 - [ ] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
 - [x] Define the versioned combo file format and JSON codec.
@@ -37,7 +41,7 @@ The order is intentionally conservative: prove the native emulator path before i
 - [ ] Add rename and user-facing import/export.
 
 ## Phase 3 — Internal combo playback
-- [ ] Replay saved input events at frame boundaries.
+- [ ] Replay saved input events at frame boundaries and connect AD/AB buttons to saved macro slots.
 - [ ] Stop playback on manual input and release injected buttons.
 - [ ] Test repeatability across repeated runs and supported game variants.
 
