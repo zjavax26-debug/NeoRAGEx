@@ -1,0 +1,96 @@
+name: Build MAME Neo Geo runtime (ARM64)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build-mame-android-arm64.sh"
+      - ".github/workflows/mame-android-arm64.yml"
+
+jobs:
+  build-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out NeoRAGEx
+        uses: actions/checkout@v4
+
+      - name: Check out pinned MAME source
+        uses: actions/checkout@v4
+        with:
+          repository: mamedev/mame
+          ref: mame0289
+          path: mame-source
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android NDK and CMake
+        run: |
+          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1" "platforms;android-26"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git make python3 pkg-config \
+            libfontconfig-dev libpulse-dev
+
+      - name: Check out SDL2 2.26.3
+        uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          ref: release-2.26.3
+          path: sdl-source
+          fetch-depth: 1
+
+      - name: Build SDL2 for Android ARM64
+        env:
+          SDL_INSTALL_ROOT: ${{ github.workspace }}/SDL-Android-arm64
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        run: |
+          cmake -S sdl-source -B build-sdl-arm64 \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_ABI=arm64-v8a \
+            -DCMAKE_INSTALL_PREFIX="$SDL_INSTALL_ROOT" \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DSDL_SHARED=ON \
+            -DSDL_STATIC=ON \
+            -DSDL_STATIC_PIC=ON \
+            -DSDL_TEST=OFF \
+            -DSDL2_DISABLE_SDL2MAIN=OFF \
+            -DSDL2_DISABLE_INSTALL=OFF \
+            -DCMAKE_INSTALL_INCLUDEDIR=include \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-sdl-arm64 --parallel 2
+          cmake --install build-sdl-arm64
+
+      - name: Build Neo Geo-only MAME runtime
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+          SDL_INSTALL_ROOT: ${{ github.workspace }}/SDL-Android-arm64
+          BUILD_JOBS: "2"
+          MAME_SOURCE_DIR: mame-source
+        run: bash scripts/build-mame-android-arm64.sh
+
+      - name: Upload ARM64 native libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoRAGEx-MAME-0.289-ARM64-native
+          path: |
+            native-libs/arm64-v8a/*.so
+            native-libs/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 30
