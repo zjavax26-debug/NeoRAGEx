@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** early foundation. The current Android app is only a project shell; it does not run games yet.
+> **Status:** early prototype. The Android shell, combo data model/library, MAME Lua recording prototype and an ARM64 MAME native build are in place. The app does not launch games yet; runtime integration and on-device validation remain.
 
 ## Project goals
 
@@ -21,7 +21,7 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 | --- | --- |
 | Android app | ROM/library UI, settings, game screen and lifecycle |
 | Neo Geo runtime | MAME-derived Neo Geo emulation, video, audio and controls |
-| Combo recorder | Capture the effective Neo Geo input state on each emulated frame |
+| Combo recorder | Capture the effective Neo Geo input state on each emulated frame (Android recorder model and MAME Lua prototype added) |
 | Combo library | Store, name, import and export recorded sequences |
 | Internal player | Replay a sequence at the emulation frame boundary |
 | External macro overlay | Map recorded controls to touch locations in another app |
