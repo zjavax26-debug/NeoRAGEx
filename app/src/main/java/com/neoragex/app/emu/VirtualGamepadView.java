@@ -93,12 +93,25 @@ public final class VirtualGamepadView extends View {
                 menuMode ? KEY_MENU_BACK : KEY_COIN);
 
         // Keep MENU in the upper-right black margin, clear of the Neo Geo HUD.
-        drawMenuButton(canvas, width * 0.90f, height * 0.13f,
+        drawMenuButton(canvas, menuButtonCenterX(width, height), height * 0.13f,
                 menuButtonWidth(width, height), height * 0.085f);
     }
 
+    private static float sideMargin(float width, float height) {
+        return Math.max(0f, (width - height * (4f / 3f)) * 0.5f);
+    }
+
     private static float menuButtonWidth(float width, float height) {
-        return Math.min(height * 0.27f, width * 0.16f);
+        float margin = sideMargin(width, height);
+        if (margin >= height * 0.14f) {
+            return Math.min(margin * 0.72f, height * 0.28f);
+        }
+        return Math.min(width * 0.14f, height * 0.18f);
+    }
+
+    private static float menuButtonCenterX(float width, float height) {
+        float margin = sideMargin(width, height);
+        return margin >= height * 0.14f ? width - margin * 0.5f : width * 0.90f;
     }
 
     private void drawMenuButton(Canvas canvas, float centerX, float centerY,
@@ -219,7 +232,7 @@ public final class VirtualGamepadView extends View {
     private boolean isMenuButtonAt(float x, float y) {
         float width = getWidth();
         float height = getHeight();
-        float hitWidth = menuButtonWidth(width, height) * 0.62f;
+        float hitWidth = menuButtonWidth(width, height) * 0.60f;
         float hitHeight = height * 0.07f;
         return isInsideRect(x, y, width * 0.90f, height * 0.13f,
                 hitWidth, hitHeight);
