@@ -40,7 +40,7 @@ for library in libmain.so libSDL2.so libc++_shared.so; do
   fi
   echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
   "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
-  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -q '\\.debug_'; then
+  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -q '\.debug_'; then
     echo "Debug sections remain after stripping: $library" >&2
     exit 1
   fi
