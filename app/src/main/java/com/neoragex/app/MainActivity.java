@@ -397,6 +397,19 @@ public final class MainActivity extends Activity {
     }
 
     private void launchMame(String gameId) {
+        File nativeDirectory = new File(getApplicationInfo().nativeLibraryDir);
+        String[] requiredLibraries = { "libmain.so", "libSDL2.so", "libc++_shared.so" };
+        for (String library : requiredLibraries) {
+            if (!new File(nativeDirectory, library).isFile()) {
+                new AlertDialog.Builder(this)
+                        .setTitle("MAME runtime not installed")
+                        .setMessage("This APK contains the NeoRAGEx interface only. Install the ARM64 runtime build to launch games.")
+                        .setPositiveButton("OK", null)
+                        .show();
+                return;
+            }
+        }
+
         Intent intent = new Intent(this, MameActivity.class);
         if (gameId != null) {
             intent.putExtra(MameActivity.EXTRA_GAME_ID, gameId);
