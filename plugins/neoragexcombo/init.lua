@@ -6,7 +6,7 @@
 
 local exports = {
     name = "neoragexcombo",
-    version = "0.1.0",
+    version = "0.2.0",
     description = "NeoRAGEx frame-based combo recorder",
     license = "BSD-3-Clause",
     author = { name = "NeoRAGEx contributors" }
@@ -32,7 +32,7 @@ function exports.startplugin()
     local BUTTON_BITS = {
         UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8,
         A = 16, B = 32, C = 64, D = 128,
-        START = 256, SELECT = 512
+        START = 256, SELECT = 512, COIN = 1024
     }
 
     local function find_type(tokens)
@@ -75,6 +75,13 @@ function exports.startplugin()
             }
         end
 
+        -- Keep arcade Coin separate from the AES controller's SELECT input.
+        if player == 1 then
+            definitions[#definitions + 1] = { "COIN", { "COIN1" } }
+        else
+            definitions[#definitions + 1] = { "COIN", { "COIN2" } }
+        end
+
         local result = {}
         for _, definition in ipairs(definitions) do
             local input_type = find_type(definition[2])
@@ -91,14 +98,12 @@ function exports.startplugin()
 
     local function current_buttons()
         local buttons = {}
-        local mask = 0
         for _, item in ipairs(mapped_inputs) do
             if ioport:type_pressed(item.input_type) then
                 buttons[#buttons + 1] = item.name
-                mask = mask | item.bit
             end
         end
-        return buttons, mask
+        return buttons
     end
 
     local function combo_directory()
