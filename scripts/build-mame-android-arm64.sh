@@ -47,6 +47,7 @@ make -C "$MAME_SOURCE_DIR" \
   SUBTARGET=neogeox \
   SOURCES="$MAME_SOURCES" \
   SDL_INSTALL_ROOT="$SDL_INSTALL_ROOT" \
+  LDOPTS="-Wl,--export-dynamic-symbol=SDL_main" \
   REGENIE=1 \
   android-arm64 \
   "-j$BUILD_JOBS"
@@ -100,7 +101,7 @@ cat > native-libs/BUILD-INFO.txt <<EOF
 MAME version: 0.289 (tag mame0289)
 SDL version: 2.26.3
 SDL Android looper fix: upstream SDL commit 558630d59c2db73ac7c0c0cae000e4bee6ef42cf
-Native symbol handling: SDL_main default visibility; llvm-strip --strip-unneeded; dynamic export verified
+Native symbol handling: SDL_main default visibility and explicit dynamic export; llvm-strip --strip-unneeded; dynamic export verified
 Android ABI: arm64-v8a
 Minimum Android API target for SDL: 26
 Driver source selection: $MAME_SOURCES
