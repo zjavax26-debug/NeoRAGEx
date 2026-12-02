@@ -8,7 +8,7 @@ Keep the emulation core, combo format and Android macro playback independent. A 
 
 ### 1. Android application
 
-Owns the game library, file selection, configuration, game activity lifecycle, eight-way virtual arcade stick, A/D and AD/AB controls, in-game MAME menu access, overlay permission flow and combo browser.
+Owns the game library, file selection, configuration, game activity lifecycle, eight-way virtual arcade stick, A/D and AD/CB controls, in-game MAME menu access, overlay permission flow and combo browser.
 
 ### 2. Neo Geo emulation runtime
 
