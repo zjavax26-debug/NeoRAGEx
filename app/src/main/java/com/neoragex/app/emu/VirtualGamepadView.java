@@ -441,7 +441,15 @@ public final class VirtualGamepadView extends View {
     }
 
     private void toggleMenuMode() {
-        releaseActiveKeys();
+        // Release held game controls but keep the MENU pointer registered until
+        // the finger is lifted, preventing a second toggle during multi-touch.
+        pointerKeys.clear();
+        joystickPointerId = -1;
+        joystickOffsetX = 0f;
+        joystickOffsetY = 0f;
+        joystickKeys.clear();
+        releasePressedKeys();
+
         menuMode = !menuMode;
         if (!SDLActivity.mBrokenLibraries) {
             SDLActivity.onNativeKeyDown(KEY_MENU);
@@ -480,14 +488,18 @@ public final class VirtualGamepadView extends View {
         pressedKeys.addAll(nextPressedKeys);
     }
 
-    private void releaseActiveKeys() {
-        releaseAllPointers();
+    private void releasePressedKeys() {
         if (!SDLActivity.mBrokenLibraries) {
             for (Integer keyCode : pressedKeys) {
                 SDLActivity.onNativeKeyUp(keyCode);
             }
         }
         pressedKeys.clear();
+    }
+
+    private void releaseActiveKeys() {
+        releaseAllPointers();
+        releasePressedKeys();
     }
 
     private static boolean isInsideCircle(float x, float y, float centerX,
