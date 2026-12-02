@@ -296,13 +296,13 @@ public final class VirtualGamepadView extends View {
             }
 
             case MotionEvent.ACTION_MOVE:
-                updateAllPointers(event);
+                updateAllPointers(event, -1);
                 break;
 
             case MotionEvent.ACTION_POINTER_UP: {
                 int pointerId = event.getPointerId(actionIndex);
                 releasePointer(pointerId);
-                updateAllPointers(event);
+                updateAllPointers(event, actionIndex);
                 break;
             }
 
@@ -333,8 +333,11 @@ public final class VirtualGamepadView extends View {
                 joystickRadius() * 1.18f);
     }
 
-    private void updateAllPointers(MotionEvent event) {
+    private void updateAllPointers(MotionEvent event, int excludedIndex) {
         for (int i = 0; i < event.getPointerCount(); i++) {
+            if (i == excludedIndex) {
+                continue;
+            }
             int pointerId = event.getPointerId(i);
             if (pointerId == joystickPointerId) {
                 updateJoystick(event.getX(i), event.getY(i));
