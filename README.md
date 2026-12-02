@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** early prototype. The Android launcher now imports MAME ROM ZIP archives, recognizes the Neo Geo BIOS archive (`neogeo.zip`), lists games and passes the selected MAME short name to the SDL/MAME activity. The MAME 0.289 / SDL2 2.26.3 ARM64 build and integrated-APK workflows are being validated. A working game launch has not yet been confirmed on a device.
+> **Status:** early prototype. The Android launcher imports MAME ROM ZIP archives, recognizes the Neo Geo BIOS archive (`neogeo.zip`), lists games and passes the selected MAME short name to the SDL/MAME activity. An ARM64 MAME 0.289 / SDL2 2.26.3 native artifact has been built, its exported `SDL_main` entry point verified, and an integrated debug APK produced. Game launch, video, audio and controls have not yet been confirmed on a device. A smaller stripped native build is being revalidated separately.
 
 ## Project goals
 
