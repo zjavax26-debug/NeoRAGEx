@@ -47,7 +47,7 @@ make -C "$MAME_SOURCE_DIR" \
   SUBTARGET=neogeox \
   SOURCES="$MAME_SOURCES" \
   SDL_INSTALL_ROOT="$SDL_INSTALL_ROOT" \
-  LDOPTS="-Wl,--export-dynamic-symbol=SDL_main" \
+  LDOPTS="-Wl,--export-dynamic" \
   REGENIE=1 \
   android-arm64 \
   "-j$BUILD_JOBS"
@@ -70,9 +70,182 @@ for library in libmain.so libSDL2.so libc++_shared.so; do
 done
 
 # Verify SDLActivity's JNI-resolved entry point before stripping.
-if ! "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -Eq '[[:space:]]SDL_main$'; then
+DYNAMIC_SYMBOLS="$("$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so")"
+if ! grep -q 'SDL_main' <<< "$DYNAMIC_SYMBOLS"; then
   echo "SDL_main is missing from libmain.so's dynamic symbol table before stripping." >&2
-  "$READELF_TOOL" --syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -E 'SDL_main|main$' || true
+  echo "Dynamic symbol table matches:" >&2
+  grep -E 'SDL_main|main
+
+for library in libmain.so libSDL2.so libc++_shared.so; do
+  echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+  "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -qF '.debug_'; then
+    echo "Debug sections remain after stripping: $library" >&2
+    exit 1
+  fi
+  echo "After strip:  $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+done
+
+# SDLActivity calls this symbol by name after loading libmain.so.
+if ! "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -q 'SDL_main'; then
+  echo "SDL_main is not exported from libmain.so after stripping." >&2
+  "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -E 'SDL_main|main
+
+mkdir -p native-libs/arm64-v8a
+cp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libSDL2.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libc++_shared.so" native-libs/arm64-v8a/
+
+cat > native-libs/BUILD-INFO.txt <<EOF
+MAME version: 0.289 (tag mame0289)
+SDL version: 2.26.3
+SDL Android looper fix: upstream SDL commit 558630d59c2db73ac7c0c0cae000e4bee6ef42cf
+Native symbol handling: SDL_main default visibility and --export-dynamic; llvm-strip --strip-unneeded; dynamic export verified
+Android ABI: arm64-v8a
+Minimum Android API target for SDL: 26
+Driver source selection: $MAME_SOURCES
+Build profile: Release
+EOF
+
+echo "Native Neo Geo libraries prepared:"
+ls -lh native-libs/arm64-v8a
+ <<< "$DYNAMIC_SYMBOLS" >&2 || true
+  echo "Full symbol table matches:" >&2
+  "$READELF_TOOL" --syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -E 'SDL_main|main
+
+for library in libmain.so libSDL2.so libc++_shared.so; do
+  echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+  "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -qF '.debug_'; then
+    echo "Debug sections remain after stripping: $library" >&2
+    exit 1
+  fi
+  echo "After strip:  $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+done
+
+# SDLActivity calls this symbol by name after loading libmain.so.
+if ! "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -Eq '[[:space:]]SDL_main$'; then
+  echo "SDL_main is not exported from libmain.so after stripping." >&2
+  exit 1
+fi
+
+mkdir -p native-libs/arm64-v8a
+cp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libSDL2.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libc++_shared.so" native-libs/arm64-v8a/
+
+cat > native-libs/BUILD-INFO.txt <<EOF
+MAME version: 0.289 (tag mame0289)
+SDL version: 2.26.3
+SDL Android looper fix: upstream SDL commit 558630d59c2db73ac7c0c0cae000e4bee6ef42cf
+Native symbol handling: SDL_main default visibility and explicit dynamic export; llvm-strip --strip-unneeded; dynamic export verified
+Android ABI: arm64-v8a
+Minimum Android API target for SDL: 26
+Driver source selection: $MAME_SOURCES
+Build profile: Release
+EOF
+
+echo "Native Neo Geo libraries prepared:"
+ls -lh native-libs/arm64-v8a
+ >&2 || true
+  exit 1
+fi
+
+for library in libmain.so libSDL2.so libc++_shared.so; do
+  echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+  "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -qF '.debug_'; then
+    echo "Debug sections remain after stripping: $library" >&2
+    exit 1
+  fi
+  echo "After strip:  $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+done
+
+# SDLActivity calls this symbol by name after loading libmain.so.
+if ! "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -Eq '[[:space:]]SDL_main$'; then
+  echo "SDL_main is not exported from libmain.so after stripping." >&2
+  exit 1
+fi
+
+mkdir -p native-libs/arm64-v8a
+cp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libSDL2.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libc++_shared.so" native-libs/arm64-v8a/
+
+cat > native-libs/BUILD-INFO.txt <<EOF
+MAME version: 0.289 (tag mame0289)
+SDL version: 2.26.3
+SDL Android looper fix: upstream SDL commit 558630d59c2db73ac7c0c0cae000e4bee6ef42cf
+Native symbol handling: SDL_main default visibility and explicit dynamic export; llvm-strip --strip-unneeded; dynamic export verified
+Android ABI: arm64-v8a
+Minimum Android API target for SDL: 26
+Driver source selection: $MAME_SOURCES
+Build profile: Release
+EOF
+
+echo "Native Neo Geo libraries prepared:"
+ls -lh native-libs/arm64-v8a
+ >&2 || true
+  exit 1
+fi
+
+mkdir -p native-libs/arm64-v8a
+cp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libSDL2.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libc++_shared.so" native-libs/arm64-v8a/
+
+cat > native-libs/BUILD-INFO.txt <<EOF
+MAME version: 0.289 (tag mame0289)
+SDL version: 2.26.3
+SDL Android looper fix: upstream SDL commit 558630d59c2db73ac7c0c0cae000e4bee6ef42cf
+Native symbol handling: SDL_main default visibility and explicit dynamic export; llvm-strip --strip-unneeded; dynamic export verified
+Android ABI: arm64-v8a
+Minimum Android API target for SDL: 26
+Driver source selection: $MAME_SOURCES
+Build profile: Release
+EOF
+
+echo "Native Neo Geo libraries prepared:"
+ls -lh native-libs/arm64-v8a
+ <<< "$DYNAMIC_SYMBOLS" >&2 || true
+  echo "Full symbol table matches:" >&2
+  "$READELF_TOOL" --syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -E 'SDL_main|main
+
+for library in libmain.so libSDL2.so libc++_shared.so; do
+  echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+  "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -qF '.debug_'; then
+    echo "Debug sections remain after stripping: $library" >&2
+    exit 1
+  fi
+  echo "After strip:  $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
+done
+
+# SDLActivity calls this symbol by name after loading libmain.so.
+if ! "$READELF_TOOL" --dyn-syms --wide "$NATIVE_LIB_DIR/libmain.so" | grep -Eq '[[:space:]]SDL_main$'; then
+  echo "SDL_main is not exported from libmain.so after stripping." >&2
+  exit 1
+fi
+
+mkdir -p native-libs/arm64-v8a
+cp "$NATIVE_LIB_DIR/libmain.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libSDL2.so" native-libs/arm64-v8a/
+cp "$NATIVE_LIB_DIR/libc++_shared.so" native-libs/arm64-v8a/
+
+cat > native-libs/BUILD-INFO.txt <<EOF
+MAME version: 0.289 (tag mame0289)
+SDL version: 2.26.3
+SDL Android looper fix: upstream SDL commit 558630d59c2db73ac7c0c0cae000e4bee6ef42cf
+Native symbol handling: SDL_main default visibility and explicit dynamic export; llvm-strip --strip-unneeded; dynamic export verified
+Android ABI: arm64-v8a
+Minimum Android API target for SDL: 26
+Driver source selection: $MAME_SOURCES
+Build profile: Release
+EOF
+
+echo "Native Neo Geo libraries prepared:"
+ls -lh native-libs/arm64-v8a
+ >&2 || true
   exit 1
 fi
 
