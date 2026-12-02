@@ -37,8 +37,42 @@ jobs:
 
       - name: Install Android NDK and CMake
         run: |
-          sdkmanager "ndk;25.2.9519653" "cmake;3.22.1" "platforms;android-26"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/25.2.9519653" >> "$GITHUB_ENV"
+          sdkmanager "ndk;30.0.16248370" "cmake;3.22.1" "platforms;android-26"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+
+      - name: Verify Android C++20 heterogeneous lookup
+        shell: bash
+        run: |
+          set -euo pipefail
+          CXX="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang++"
+          "$CXX" --version
+          cat > /tmp/cxx20-transparent-map.cpp <<'EOF'
+          #include <string>
+          #include <string_view>
+          #include <unordered_map>
+
+          struct transparent_hash : std::hash<std::string_view> {
+              using is_transparent = void;
+              using std::hash<std::string_view>::operator();
+              std::size_t operator()(const std::string &value) const {
+                  return std::hash<std::string_view>::operator()(value);
+              }
+          };
+          struct transparent_equal {
+              using is_transparent = void;
+              bool operator()(std::string_view a, std::string_view b) const {
+                  return a == b;
+              }
+          };
+          int main() {
+              std::unordered_map<std::string, int, transparent_hash, transparent_equal> values;
+              values.emplace("neo-geo", 1);
+              const std::string_view key = "neo-geo";
+              return values.find(key) == values.end();
+          }
+          EOF
+          "$CXX" -std=c++20 -Wall -Werror -fsyntax-only /tmp/cxx20-transparent-map.cpp
+          echo "C++20 heterogeneous unordered_map lookup is available."
 
       - name: Install host build dependencies
         run: |
