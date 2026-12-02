@@ -88,6 +88,7 @@ public final class ComboJsonCodec {
         addButton(buttons, mask, ComboSequence.D, "D");
         addButton(buttons, mask, ComboSequence.START, "START");
         addButton(buttons, mask, ComboSequence.SELECT, "SELECT");
+        addButton(buttons, mask, ComboSequence.COIN, "COIN");
         return buttons;
     }
 
@@ -113,6 +114,7 @@ public final class ComboJsonCodec {
                 case "D": bit = ComboSequence.D; break;
                 case "START": bit = ComboSequence.START; break;
                 case "SELECT": bit = ComboSequence.SELECT; break;
+                case "COIN": bit = ComboSequence.COIN; break;
                 default: throw new JSONException("Unknown button name: " + button);
             }
             if ((mask & bit) != 0) {
