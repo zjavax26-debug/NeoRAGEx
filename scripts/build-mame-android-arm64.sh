@@ -25,9 +25,9 @@ source = Path(sys.argv[1])
 text = source.read_text()
 needle = "int main(int argc, char** argv)"
 replacement = (
-    "#if defined(SDLMAME_ANDROID)\\n"
-    '__attribute__((visibility("default")))\\n'
-    "#endif\\n"
+    "#if defined(SDLMAME_ANDROID)" + chr(10)
+    + '__attribute__((visibility("default")))' + chr(10)
+    + "#endif" + chr(10)
     + needle
 )
 
