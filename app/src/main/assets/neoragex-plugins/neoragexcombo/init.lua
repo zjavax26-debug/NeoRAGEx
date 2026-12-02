@@ -304,7 +304,7 @@ function exports.startplugin()
         return items
     end
 
-    local function menu_callback(index, event)
+    local function menu_callback_impl(index, event)
         if event == "back" then
             return false
         end
@@ -321,13 +321,29 @@ function exports.startplugin()
         end
 
         if index == 3 and event == "select" then
-            start_recording()
+            local ok, err = pcall(start_recording)
+            if not ok then
+                recording = false
+                emu.print_error("[NeoRAGEx Combo Recorder] start failed: " .. tostring(err))
+                manager.machine:popmessage("NeoRAGEx: recording could not start. Check the MAME log.")
+            end
             return true
         elseif index == 4 and ((event == "left") or (event == "right") or (event == "select")) then
             selected_player = (selected_player == 1) and 2 or 1
             return true
         end
         return false
+    end
+
+    local function menu_callback(index, event)
+        local ok, result = pcall(menu_callback_impl, index, event)
+        if not ok then
+            recording = false
+            emu.print_error("[NeoRAGEx Combo Recorder] menu callback failed: " .. tostring(result))
+            manager.machine:popmessage("NeoRAGEx: menu action failed. Check the MAME log.")
+            return true
+        end
+        return result
     end
 
     local function machine_start()
@@ -344,7 +360,20 @@ function exports.startplugin()
         mapped_inputs = {}
     end
 
-    frame_subscription = emu.add_machine_frame_notifier(process_frame)
+    local function process_frame_guarded()
+        if not recording then
+            return
+        end
+
+        local ok, err = pcall(process_frame)
+        if not ok then
+            recording = false
+            emu.print_error("[NeoRAGEx Combo Recorder] frame capture failed: " .. tostring(err))
+            manager.machine:popmessage("NeoRAGEx: recording stopped because of an input error. Check the MAME log.")
+        end
+    end
+
+    frame_subscription = emu.add_machine_frame_notifier(process_frame_guarded)
     stop_subscription = emu.add_machine_stop_notifier(machine_stop)
     emu.register_prestart(machine_start)
     emu.register_menu(menu_callback, menu_populate, "NeoRAGEx Combo Recorder")

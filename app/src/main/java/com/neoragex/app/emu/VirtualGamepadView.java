@@ -1,6 +1,9 @@
 package com.neoragex.app.emu;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -43,7 +46,16 @@ public final class VirtualGamepadView extends View {
     private final SparseArray<Set<Integer>> pointerKeys = new SparseArray<>();
     private final Set<Integer> pressedKeys = new HashSet<>();
     private final Set<Integer> joystickKeys = new HashSet<>();
+    private static final long UI_KEY_PULSE_MS = 85L;
+    private static final long UI_ACTION_DEBOUNCE_MS = 180L;
+
+    private final Handler uiKeyHandler = new Handler(Looper.getMainLooper());
     private final Set<Integer> menuPointers = new HashSet<>();
+    private final Set<Integer> menuActionPointers = new HashSet<>();
+
+    private int pendingUiKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private Runnable pendingUiKeyRelease;
+    private long lastUiActionTimeMs;
 
     private int joystickPointerId = -1;
     private float joystickOffsetX;
@@ -184,7 +196,7 @@ public final class VirtualGamepadView extends View {
 
     private void drawPillButton(Canvas canvas, float centerX, float centerY,
                                 float width, float height, String label, int keyCode) {
-        boolean pressed = pressedKeys.contains(keyCode);
+        boolean pressed = pressedKeys.contains(keyCode) || pendingUiKeyCode == keyCode;
         RectF bounds = new RectF(centerX - width * 0.5f, centerY - height * 0.5f,
                 centerX + width * 0.5f, centerY + height * 0.5f);
 
@@ -313,6 +325,12 @@ public final class VirtualGamepadView extends View {
                     if (!alreadyPressed) {
                         toggleMenuMode();
                     }
+                } else if (menuMode && isUtilityButtonAt(x, y, false)) {
+                    menuActionPointers.add(pointerId);
+                    pulseUiKey(KEY_MENU_SELECT);
+                } else if (menuMode && isUtilityButtonAt(x, y, true)) {
+                    menuActionPointers.add(pointerId);
+                    pulseUiKey(KEY_MENU_BACK);
                 } else if (joystickPointerId == -1 && isJoystickTouchAt(x, y)) {
                     joystickPointerId = pointerId;
                     updateJoystick(x, y);
@@ -355,6 +373,14 @@ public final class VirtualGamepadView extends View {
         return isInsideRect(x, y, centerX, centerY, halfWidth, halfHeight);
     }
 
+    private boolean isUtilityButtonAt(float x, float y, boolean coin) {
+        float centerX = utilityButtonCenterX(coin);
+        float centerY = utilityButtonCenterY();
+        float halfWidth = utilityButtonWidth() * 0.58f;
+        float halfHeight = getHeight() * 0.062f * 0.70f;
+        return isInsideRect(x, y, centerX, centerY, halfWidth, halfHeight);
+    }
+
     private boolean isJoystickTouchAt(float x, float y) {
         return isInsideCircle(x, y, joystickCenterX(), getHeight() * 0.72f,
                 joystickRadius() * 1.18f);
@@ -368,7 +394,8 @@ public final class VirtualGamepadView extends View {
             int pointerId = event.getPointerId(i);
             if (pointerId == joystickPointerId) {
                 updateJoystick(event.getX(i), event.getY(i));
-            } else if (!menuPointers.contains(pointerId)) {
+            } else if (!menuPointers.contains(pointerId)
+                    && !menuActionPointers.contains(pointerId)) {
                 updateButtonPointer(pointerId, event.getX(i), event.getY(i));
             }
         }
@@ -439,13 +466,15 @@ public final class VirtualGamepadView extends View {
         float utilityY = utilityButtonCenterY();
         float utilityHeight = getHeight() * 0.062f;
         float utilityWidth = utilityButtonWidth();
-        if (isInsideRect(x, y, utilityButtonCenterX(false), utilityY,
-                utilityWidth * 0.58f, utilityHeight * 0.70f)) {
-            keys.add(menuMode ? KEY_MENU_SELECT : KEY_START);
-        }
-        if (isInsideRect(x, y, utilityButtonCenterX(true), utilityY,
-                utilityWidth * 0.58f, utilityHeight * 0.70f)) {
-            keys.add(menuMode ? KEY_MENU_BACK : KEY_COIN);
+        if (!menuMode) {
+            if (isInsideRect(x, y, utilityButtonCenterX(false), utilityY,
+                    utilityWidth * 0.58f, utilityHeight * 0.70f)) {
+                keys.add(KEY_START);
+            }
+            if (isInsideRect(x, y, utilityButtonCenterX(true), utilityY,
+                    utilityWidth * 0.58f, utilityHeight * 0.70f)) {
+                keys.add(KEY_COIN);
+            }
         }
         return keys;
     }
@@ -453,6 +482,7 @@ public final class VirtualGamepadView extends View {
     private void releasePointer(int pointerId) {
         pointerKeys.remove(pointerId);
         menuPointers.remove(pointerId);
+        menuActionPointers.remove(pointerId);
         if (pointerId == joystickPointerId) {
             joystickPointerId = -1;
             joystickOffsetX = 0f;
@@ -464,10 +494,56 @@ public final class VirtualGamepadView extends View {
     private void releaseAllPointers() {
         pointerKeys.clear();
         menuPointers.clear();
+        menuActionPointers.clear();
         joystickPointerId = -1;
         joystickOffsetX = 0f;
         joystickOffsetY = 0f;
         joystickKeys.clear();
+    }
+
+    /**
+     * Send one short key pulse for MAME UI actions. Holding Enter/Escape while
+     * a finger remains down can auto-repeat through several menu rows.
+     */
+    private void pulseUiKey(int keyCode) {
+        if (SDLActivity.mBrokenLibraries) {
+            return;
+        }
+
+        long now = SystemClock.uptimeMillis();
+        if (lastUiActionTimeMs != 0L
+                && now - lastUiActionTimeMs < UI_ACTION_DEBOUNCE_MS) {
+            return;
+        }
+        lastUiActionTimeMs = now;
+
+        cancelPendingUiKeyPulse();
+        SDLActivity.onNativeKeyDown(keyCode);
+        pendingUiKeyCode = keyCode;
+
+        pendingUiKeyRelease = () -> {
+            if (!SDLActivity.mBrokenLibraries) {
+                SDLActivity.onNativeKeyUp(keyCode);
+            }
+            if (pendingUiKeyCode == keyCode) {
+                pendingUiKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+                pendingUiKeyRelease = null;
+            }
+            invalidate();
+        };
+        uiKeyHandler.postDelayed(pendingUiKeyRelease, UI_KEY_PULSE_MS);
+        invalidate();
+    }
+
+    private void cancelPendingUiKeyPulse() {
+        if (pendingUiKeyRelease != null) {
+            uiKeyHandler.removeCallbacks(pendingUiKeyRelease);
+            if (!SDLActivity.mBrokenLibraries) {
+                SDLActivity.onNativeKeyUp(pendingUiKeyCode);
+            }
+        }
+        pendingUiKeyRelease = null;
+        pendingUiKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     }
 
     private void toggleMenuMode() {
@@ -551,6 +627,7 @@ public final class VirtualGamepadView extends View {
     }
 
     public void releaseAllKeys() {
+        cancelPendingUiKeyPulse();
         releaseActiveKeys();
         invalidate();
     }

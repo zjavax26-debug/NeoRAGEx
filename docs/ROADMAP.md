@@ -33,8 +33,11 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Distinguish the AES Select control from the MVS Coin input in the combo format and recorder.
 - [ ] Verify that the recorder sees all four directions, A/B/C/D, Start, Select and Coin for actual gameplay.
 - [ ] Verify that recorded event frame offsets and hold/release transitions match gameplay.
+- [x] Add error reporting around plugin menu actions and frame sampling.
 - [x] Add `-ui_active` to enable MAME UI controls over the emulated system.
-- [ ] Verify that the held MENU/TAB touch opens MAME's actual UI and that joystick/OK/BACK navigate it.
+- [x] Verify that MENU opens the MAME plugin system and the NeoRAGEx Combo Recorder menu on the device.
+- [x] Change menu OK/BACK to short debounced key pulses to prevent repeated selections while touching.
+- [ ] Verify Start Recording starts a session and changes the menu to Stop and Save Recording.
 - [ ] Confirm **Plugin Options** appears in the MAME main menu and contains **NeoRAGEx Combo Recorder**.
 - [ ] Open the recorder menu from the touch interface and verify Start/Stop/Save works.
 - [ ] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
