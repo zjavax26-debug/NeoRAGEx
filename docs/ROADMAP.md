@@ -6,20 +6,26 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Create the Android project shell.
 - [x] Set Android 8.0 / API 26 as the minimum supported version.
 - [x] Add a debug APK workflow.
-- [ ] Confirm the first CI build succeeds and install the shell on a device.
+- [x] Confirm the Android shell CI build succeeds.
+- [ ] Install and test the shell on a device.
+- [x] Add MAME ZIP import, a basic game library and Neo Geo BIOS recognition.
+- [x] Pass a selected game short name to the MAME activity.
 
 ## Phase 1 — Neo Geo runtime feasibility
-- [ ] Pin an upstream MAME release and record its license/notices.
-- [ ] Build the smallest Neo Geo-only ARM64 target using the current MAME Android build path.
-- [ ] Package the native runtime into the Android application.
+- [x] Pin MAME 0.289 and SDL2 2.26.3 for the first ARM64 target.
+- [ ] Build and verify the smallest Neo Geo-only ARM64 target, including the exported SDL entry point.
+- [x] Add a conditional GitHub Actions workflow to package native libraries in an ARM64 debug APK after a successful native build.
+- [ ] Package the verified native runtime into the Android application.
 - [ ] Open a legally obtained Neo Geo game and verify video, audio and controls.
 - [ ] Measure APK size, memory use and performance on a real Android 8+ device.
 
 ## Phase 2 — Input and combo recording
 - [ ] Identify the correct frame-synchronous input hook in the integrated runtime.
-- [x] Add a MAME Lua frame-notifier recorder prototype.\n- [ ] Verify input mapping and recording against real Neo Geo gameplay before connecting it to the Android library.
+- [x] Add a MAME Lua frame-notifier recorder prototype.
+- [ ] Verify input mapping and recording against real Neo Geo gameplay before connecting it to the Android library.
 - [x] Define the versioned combo file format and JSON codec.
-- [x] Add private local save, load, list and delete storage APIs.\n- [ ] Add rename and user-facing import/export.
+- [x] Add private local save, load, list and delete storage APIs.
+- [ ] Add rename and user-facing import/export.
 
 ## Phase 3 — Internal combo playback
 - [ ] Replay saved input events at frame boundaries.
