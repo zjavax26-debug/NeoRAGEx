@@ -111,7 +111,6 @@ function exports.startplugin()
     end
 
     local function ensure_directory(path)
-        local lfs = require("lfs")
         local attributes = lfs.attributes(path)
         if attributes then
             return attributes.mode == "directory"
@@ -122,7 +121,6 @@ function exports.startplugin()
     local function make_filename(directory)
         local timestamp = os.date("%Y%m%d_%H%M%S")
         local base = game_id .. "_" .. timestamp
-        local lfs = require("lfs")
         local suffix = 1
         local filename = directory .. "/" .. base .. ".ngcombo.json"
         while lfs.attributes(filename) do
