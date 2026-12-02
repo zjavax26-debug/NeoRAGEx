@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** The first integrated ARM64 debug APK has been tested on an Android device. The user confirmed that several Neo Geo ROMs launch and that video and audio work. An initial transparent on-screen controller has now been added, using MAME's documented default Player 1 keyboard mapping; touch input still needs to be verified during gameplay on the device. This test does not establish compatibility with every Android 8+ device or every ROM.
+> **Status:** The bootstrap integrated ARM64 debug APK was tested on an Android device; several Neo Geo ROMs launched and video and audio worked. A later integrated APK now includes a transparent on-screen controller and the stripped ARM64 native runtime. The new controls and this optimized package still need device verification. These tests do not establish compatibility with every Android 8+ device or every ROM.
 
 ## Project goals
 
@@ -52,7 +52,7 @@ GitHub Actions provides two distinct artifacts:
 - **\`NeoRAGEx-shell-debug\`** — Android interface and ROM library only. It does not contain the MAME runtime, and the app warns instead of trying to launch a game.
 - **\`NeoRAGEx-debug-ARM64\`** — the integrated debug APK, produced only after the ARM64 native build succeeds. It includes \`libmain.so\`, \`libSDL2.so\` and \`libc++_shared.so\`.
 
-The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. Several ROMs, video and audio have been confirmed on one device. The initial touch controller is built from MAME's default arcade keyboard bindings and still requires real-gameplay verification.
+The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated APK now packages the stripped ARM64 runtime while preserving SDL's exported entry point. Several ROMs, video and audio have been confirmed on one device using the earlier bootstrap package. The initial touch controller is built from MAME's default arcade keyboard bindings and still requires real-gameplay verification.
 
 ## ROMs and BIOS
 
