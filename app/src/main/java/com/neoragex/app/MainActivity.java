@@ -213,7 +213,6 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        fileName = fileName.replace('\\\\', '/');
         fileName = fileName.substring(fileName.lastIndexOf('/') + 1);
         if (!fileName.matches("(?i)[a-z0-9][a-z0-9_-]*\\\\.zip")) {
             Toast.makeText(this,
