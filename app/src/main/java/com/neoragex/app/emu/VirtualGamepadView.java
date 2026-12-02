@@ -65,9 +65,6 @@ public final class VirtualGamepadView extends View {
             return;
         }
 
-        drawMenuButton(canvas, width * 0.5f, height * 0.105f,
-                height * 0.19f, height * 0.062f);
-
         float dpadX = width * 0.15f;
         float dpadY = height * 0.75f;
         float dpadOffset = height * 0.105f;
@@ -94,6 +91,14 @@ public final class VirtualGamepadView extends View {
         drawPillButton(canvas, width * 0.59f, utilityY,
                 utilityWidth, utilityHeight, menuMode ? "BACK" : "COIN",
                 menuMode ? KEY_MENU_BACK : KEY_COIN);
+
+        // Keep MENU in the upper-right black margin, clear of the Neo Geo HUD.
+        drawMenuButton(canvas, width * 0.90f, height * 0.13f,
+                menuButtonWidth(width, height), height * 0.085f);
+    }
+
+    private static float menuButtonWidth(float width, float height) {
+        return Math.min(height * 0.27f, width * 0.16f);
     }
 
     private void drawMenuButton(Canvas canvas, float centerX, float centerY,
@@ -101,15 +106,15 @@ public final class VirtualGamepadView extends View {
         RectF bounds = new RectF(centerX - width * 0.5f, centerY - height * 0.5f,
                 centerX + width * 0.5f, centerY + height * 0.5f);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(menuMode ? 0xCFFFFFFF : 0x65000000);
+        paint.setColor(menuMode ? 0xEFFFFFFF : 0xB0000000);
         canvas.drawRoundRect(bounds, height * 0.45f, height * 0.45f, paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1f, height * 0.06f));
-        paint.setColor(0xBFFFFFFF);
+        paint.setStrokeWidth(Math.max(1.5f, height * 0.055f));
+        paint.setColor(0xFFFFFFFF);
         canvas.drawRoundRect(bounds, height * 0.45f, height * 0.45f, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        paint.setTextSize(height * 0.43f);
+        paint.setTextSize(height * 0.48f);
         paint.setColor(menuMode ? 0xFF202020 : 0xFFFFFFFF);
         String label = menuMode ? "GAME" : "MENU";
         float textY = centerY - (paint.ascent() + paint.descent()) * 0.5f;
@@ -214,8 +219,10 @@ public final class VirtualGamepadView extends View {
     private boolean isMenuButtonAt(float x, float y) {
         float width = getWidth();
         float height = getHeight();
-        return isInsideRect(x, y, width * 0.5f, height * 0.105f,
-                height * 0.19f * 0.65f, height * 0.062f * 0.85f);
+        float hitWidth = menuButtonWidth(width, height) * 0.62f;
+        float hitHeight = height * 0.07f;
+        return isInsideRect(x, y, width * 0.90f, height * 0.13f,
+                hitWidth, hitHeight);
     }
 
     private void updateAllPointers(MotionEvent event, int excludedIndex) {
