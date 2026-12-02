@@ -89,6 +89,25 @@ jobs:
           path: sdl-source
           fetch-depth: 1
 
+      - name: Apply upstream SDL2 Android looper fix
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("sdl-source/src/sensor/android/SDL_androidsensor.c")
+          text = source.read_text()
+          old = "ALooper_pollAll("
+          new = "ALooper_pollOnce("
+          if old in text:
+              if text.count(old) != 1:
+                  raise SystemExit(f"Expected one deprecated call in {source}, found {text.count(old)}")
+              source.write_text(text.replace(old, new, 1))
+          elif new in text:
+              print("SDL2 looper fix is already present.")
+          else:
+              raise SystemExit(f"Could not find the expected Android looper call in {source}")
+          PY
+
       - name: Build SDL2 for Android ARM64
         env:
           SDL_INSTALL_ROOT: ${{ github.workspace }}/SDL-Android-arm64
