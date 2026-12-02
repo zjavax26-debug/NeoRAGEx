@@ -7,3 +7,10 @@ build/
 .externalNativeBuild/
 .cxx/
 *.iml
+
+# Native build workspace and generated Android libraries
+mame-source/
+sdl-source/
+SDL-Android-arm64/
+build-sdl-*/
+native-libs/
