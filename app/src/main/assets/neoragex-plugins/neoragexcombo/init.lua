@@ -6,7 +6,7 @@
 
 local exports = {
     name = "neoragexcombo",
-    version = "0.2.0",
+    version = "0.3.0",
     description = "NeoRAGEx frame-based combo recorder",
     license = "BSD-3-Clause",
     author = { name = "NeoRAGEx contributors" }
@@ -208,8 +208,16 @@ function exports.startplugin()
             return
         end
 
+        -- MAME exposes screens as a device enumerator, not a Lua table.
+        -- Device enumerators must be traversed with pairs(); next() cannot
+        -- iterate them directly and raises an error in MAME 0.289.
+        screen = nil
         local screen_tag
-        screen_tag, screen = next(manager.machine.screens)
+        for tag, candidate in pairs(manager.machine.screens) do
+            screen_tag = tag
+            screen = candidate
+            break
+        end
         if not screen then
             manager.machine:popmessage("NeoRAGEx: no emulated screen was found.")
             return
@@ -221,8 +229,8 @@ function exports.startplugin()
             game_id = "neogeo"
         end
 
-        frame_rate_hz = screen.refresh
-        if not frame_rate_hz or frame_rate_hz <= 0 then
+        frame_rate_hz = tonumber(screen.refresh) or 59.1856
+        if frame_rate_hz <= 0 then
             frame_rate_hz = 59.1856
         end
 
@@ -324,8 +332,9 @@ function exports.startplugin()
             local ok, err = pcall(start_recording)
             if not ok then
                 recording = false
+                local detail = tostring(err):gsub("[%c]", " ")
                 emu.print_error("[NeoRAGEx Combo Recorder] start failed: " .. tostring(err))
-                manager.machine:popmessage("NeoRAGEx: recording could not start. Check the MAME log.")
+                manager.machine:popmessage("NeoRAGEx start error: " .. detail:sub(1, 112))
             end
             return true
         elseif index == 4 and ((event == "left") or (event == "right") or (event == "select")) then

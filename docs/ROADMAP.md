@@ -37,6 +37,8 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Add `-ui_active` to enable MAME UI controls over the emulated system.
 - [x] Verify that MENU opens the MAME plugin system and the NeoRAGEx Combo Recorder menu on the device.
 - [x] Change menu OK/BACK to short debounced key pulses to prevent repeated selections while touching.
+- [x] Fix screen lookup to iterate MAME's screen device enumerator with `pairs()` instead of raw `next()`.
+- [x] Surface the actual Start Recording exception in an on-screen diagnostic.
 - [ ] Verify Start Recording starts a session and changes the menu to Stop and Save Recording.
 - [ ] Confirm **Plugin Options** appears in the MAME main menu and contains **NeoRAGEx Combo Recorder**.
 - [ ] Open the recorder menu from the touch interface and verify Start/Stop/Save works.
