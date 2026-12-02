@@ -41,16 +41,16 @@ Requirements:
 
 From the repository root, run:
 
-\`\`\`sh
+```sh
 gradle assembleDebug
-\`\`\`
+```
 
-The local debug APK is created at \`app/build/outputs/apk/debug/app-debug.apk\`. This command builds the Android shell; it does not fetch or package the MAME native libraries.
+The local debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`. This command builds the Android shell; it does not fetch or package the MAME native libraries.
 
 GitHub Actions provides two distinct artifacts:
 
-- **\`NeoRAGEx-shell-debug\`** — Android interface and ROM library only. It does not contain the MAME runtime, and the app warns instead of trying to launch a game.
-- **\`NeoRAGEx-debug-ARM64\`** — the integrated debug APK, produced only after the ARM64 native build succeeds. It includes \`libmain.so\`, \`libSDL2.so\` and \`libc++_shared.so\`.
+- **`NeoRAGEx-shell-debug`** — Android interface and ROM library only. It does not contain the MAME runtime, and the app warns instead of trying to launch a game.
+- **`NeoRAGEx-debug-ARM64`** — the integrated debug APK, produced only after the ARM64 native build succeeds. It includes `libmain.so`, `libSDL2.so` and `libc++_shared.so`.
 
 The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated APK packages the stripped ARM64 runtime while preserving SDL's exported entry point. Several ROMs, video, audio and the complete touch-control set have been confirmed on one device.
 
@@ -58,7 +58,7 @@ The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 
 
 No game ROMs, BIOS images, or copyrighted game data are included. Users must supply files they are legally entitled to use.
 
-The current library imports MAME-style ZIP archives using the game short name as the filename (for example, \`kof2002.zip\`). The Neo Geo BIOS archive must be named \`neogeo.zip\`. Files are copied into the app's private storage. The current import flow checks names and extensions; it does not verify archive contents or guarantee compatibility with every game, hack or bootleg.
+The current library imports MAME-style ZIP archives using the game short name as the filename (for example, `kof2002.zip`). The Neo Geo BIOS archive must be named `neogeo.zip`. Files are copied into the app's private storage. The current import flow checks names and extensions; it does not verify archive contents or guarantee compatibility with every game, hack or bootleg.
 
 ## Important implementation notes
 
@@ -67,7 +67,7 @@ The current library imports MAME-style ZIP archives using the game short name as
 - The touch controller uses MAME's default Player 1 keyboard bindings. Its **MENU/GAME** button sends Tab to open or close MAME's UI; while menu mode is active, the Start and Coin positions become **OK** and **BACK** for menu navigation.
 - Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
 - Combo recording uses MAME's documented frame-complete notifier and per-screen frame counter. Input mapping, file creation and timing still require real-gameplay validation.
-- The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input.
+- The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input. MAME writes recordings into the same app-private `neoragex-combos` folder used by the Java combo library.
 - Internal combo playback is not implemented yet.
 
 ## License
