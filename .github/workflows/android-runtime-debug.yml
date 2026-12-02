@@ -1,0 +1,122 @@
+name: Android debug APK with MAME runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/android-runtime-debug.yml"
+  workflow_run:
+    workflows: ["Build MAME Neo Geo runtime (ARM64)"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out current application source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Find a successful native runtime build
+        id: native
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_run" ]]; then
+            run_id="${{ github.event.workflow_run.id }}"
+            status="completed"
+            conclusion="${{ github.event.workflow_run.conclusion }}"
+          else
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mame-android-arm64.yml/runs?per_page=1")"
+            run_id="$(jq -r '.workflow_runs[0].id // empty' <<< "$response")"
+            status="$(jq -r '.workflow_runs[0].status // empty' <<< "$response")"
+            conclusion="$(jq -r '.workflow_runs[0].conclusion // empty' <<< "$response")"
+          fi
+
+          if [[ -z "$run_id" || "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No completed successful MAME runtime artifact is available yet."
+            exit 0
+          fi
+
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Using MAME runtime workflow run $run_id."
+
+      - name: Download native runtime libraries
+        if: steps.native.outputs.available == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: NeoRAGEx-MAME-0.289-ARM64-native
+          path: .native-artifact
+          run-id: ${{ steps.native.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Package ARM64 runtime libraries
+        if: steps.native.outputs.available == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir=".native-artifact/arm64-v8a"
+          destination="app/src/main/jniLibs/arm64-v8a"
+
+          for library in libmain.so libSDL2.so libc++_shared.so; do
+            test -s "$source_dir/$library"
+          done
+
+          mkdir -p "$destination"
+          cp "$source_dir"/*.so "$destination/"
+          echo "Packaged native libraries:"
+          ls -lh "$destination"
+
+      - name: Set up JDK
+        if: steps.native.outputs.available == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        if: steps.native.outputs.available == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile SDK
+        if: steps.native.outputs.available == 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        if: steps.native.outputs.available == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Build integrated debug APK
+        if: steps.native.outputs.available == 'true'
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload integrated debug APK
+        if: steps.native.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoRAGEx-debug-ARM64
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
