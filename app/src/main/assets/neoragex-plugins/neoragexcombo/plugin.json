@@ -2,7 +2,7 @@
   "plugin": {
     "name": "neoragexcombo",
     "description": "Record Neo Geo button sequences by emulated frame",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "author": "NeoRAGEx contributors",
     "type": "plugin",
     "start": "false"
