@@ -43,10 +43,17 @@ jobs:
             status="completed"
             conclusion="${{ github.event.workflow_run.conclusion }}"
           else
-            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mame-android-arm64.yml/runs?per_page=1")"
-            run_id="$(jq -r '.workflow_runs[0].id // empty' <<< "$response")"
-            status="$(jq -r '.workflow_runs[0].status // empty' <<< "$response")"
-            conclusion="$(jq -r '.workflow_runs[0].conclusion // empty' <<< "$response")"
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mame-android-arm64.yml/runs?per_page=100&status=completed")"
+            # Prefer the most recent successful build. A newer failed or
+            # still-running attempt must not hide an older usable artifact.
+            run_id="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty' <<< "$response")"
+            if [[ -n "$run_id" ]]; then
+              status="completed"
+              conclusion="success"
+            else
+              status=""
+              conclusion=""
+            fi
           fi
 
           if [[ -z "$run_id" || "$status" != "completed" || "$conclusion" != "success" ]]; then
@@ -68,6 +75,17 @@ jobs:
           run-id: ${{ steps.native.outputs.run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
+
+      - name: Verify native runtime ABI and SDL entry point
+        if: steps.native.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          source_dir=".native-artifact/arm64-v8a"
+          readelf -h "$source_dir/libmain.so" | grep -q "Machine:.*AArch64"
+          readelf --dyn-syms --wide "$source_dir/libmain.so" |
+            awk '$8 == "SDL_main" && $7 != "UND" && $6 == "DEFAULT" { found = 1 }
+                 END { exit !found }'
+          echo "ARM64 libmain.so exports the SDL_main entry point."
 
       - name: Package ARM64 runtime libraries
         if: steps.native.outputs.available == 'true'
