@@ -31,7 +31,7 @@ The order is intentionally conservative: prove the native emulator path before i
 - [ ] Verify that the recorder sees all four directions, A/B/C/D, Start, Select and Coin for actual gameplay.
 - [ ] Verify that recorded event frame offsets and hold/release transitions match gameplay.
 - [ ] Open the MAME plugin menu from the touch interface and verify Start/Stop/Save works.
-- [ ] Import the plugin's saved JSON into the Android combo library.
+- [ ] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
 - [x] Define the versioned combo file format and JSON codec.
 - [x] Add private local save, load, list and delete storage APIs.
 - [ ] Add rename and user-facing import/export.
