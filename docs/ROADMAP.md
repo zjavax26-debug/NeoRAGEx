@@ -18,15 +18,20 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Package the verified native runtime into an integrated ARM64 debug APK.
 - [x] Launch several legally obtained Neo Geo ROMs and confirm video and audio on the user's Android device.
 - [x] Add an initial on-screen controller using MAME's default Player 1 keyboard bindings.
-- [ ] Verify directional input, all four action buttons, Start and Coin in real gameplay on the device.
+- [x] Verify directional input, all four action buttons, Start and Coin in real gameplay on the device.
 - [ ] Measure APK size, memory use and performance on a real Android 8+ device.
 - [x] Replace the bootstrap native runtime with the stripped ARM64 build and package a verified integrated debug APK (GitHub Actions artifact 15637340795, 2026-12-02).
-- [ ] Regression-test the optimized integrated package on the device; the earlier bootstrap package is the one already confirmed to launch several ROMs with video and audio.
+- [x] Regression-test the optimized integrated package and confirm the touch controls work on the device.
 
 ## Phase 2 — Input and combo recording
-- [ ] Identify the correct frame-synchronous input hook in the integrated runtime.
+- [x] Select MAME's frame-complete notifier and screen frame counter as the initial recording hook.
 - [x] Add a MAME Lua frame-notifier recorder prototype.
-- [ ] Verify input mapping and recording against real Neo Geo gameplay before connecting it to the Android library.
+- [x] Add a MENU/GAME toggle and OK/BACK navigation to the touch controller so the MAME plugin menu can be reached without a keyboard.
+- [x] Distinguish the AES Select control from the MVS Coin input in the combo format and recorder.
+- [ ] Verify that the recorder sees all four directions, A/B/C/D, Start, Select and Coin for actual gameplay.
+- [ ] Verify that recorded event frame offsets and hold/release transitions match gameplay.
+- [ ] Open the MAME plugin menu from the touch interface and verify Start/Stop/Save works.
+- [ ] Import the plugin's saved JSON into the Android combo library.
 - [x] Define the versioned combo file format and JSON codec.
 - [x] Add private local save, load, list and delete storage APIs.
 - [ ] Add rename and user-facing import/export.
