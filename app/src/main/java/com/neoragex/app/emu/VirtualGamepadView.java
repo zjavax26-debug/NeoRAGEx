@@ -19,7 +19,7 @@ import java.util.Set;
  * Neo Geo touch controls.
  *
  * The left control is an eight-way virtual arcade stick. The right cluster
- * contains A, D and two temporary chord buttons (A+D and A+B). The chord
+ * contains A, D and two temporary chord buttons (A+D and C+B). The chord
  * buttons are ready to become recorded-macro slots when combo playback lands.
  */
 public final class VirtualGamepadView extends View {
