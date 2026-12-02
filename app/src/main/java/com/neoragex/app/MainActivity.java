@@ -223,6 +223,8 @@ public final class MainActivity extends Activity {
             return;
         }
 
+        // MAME ROM set names are lowercase; Android file paths are case-sensitive.
+        fileName = fileName.toLowerCase(Locale.ROOT);
         File target = new File(getRomDirectory(), fileName);
         if (target.exists()) {
             final String selectedName = fileName;
