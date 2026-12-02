@@ -20,7 +20,8 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Add an initial on-screen controller using MAME's default Player 1 keyboard bindings.
 - [ ] Verify directional input, all four action buttons, Start and Coin in real gameplay on the device.
 - [ ] Measure APK size, memory use and performance on a real Android 8+ device.
-- The first APK tested on-device used unstripped native libraries. A smaller stripped native runtime has since passed the SDL entry-point check; the next integrated package should use that artifact.
+- [x] Replace the bootstrap native runtime with the stripped ARM64 build and package a verified integrated debug APK (GitHub Actions artifact 15637340795, 2026-12-02).
+- [ ] Regression-test the optimized integrated package on the device; the earlier bootstrap package is the one already confirmed to launch several ROMs with video and audio.
 
 ## Phase 2 — Input and combo recording
 - [ ] Identify the correct frame-synchronous input hook in the integrated runtime.
