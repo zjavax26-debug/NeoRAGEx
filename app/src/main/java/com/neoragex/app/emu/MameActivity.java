@@ -1,6 +1,5 @@
 package com.neoragex.app.emu;
 
-import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
 
@@ -11,13 +10,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/**
- * SDL host activity for the MAME Neo Geo runtime.
- *
- * The MAME native libraries are supplied by the dedicated native build
- * workflow. The normal Android launcher remains MainActivity.
- */
 public final class MameActivity extends SDLActivity {
+    public static final String EXTRA_GAME_ID = "com.neoragex.app.extra.GAME_ID";
+
     private static final String TAG = "NeoRAGEx.MAME";
     private static final String PLUGIN_ASSET_ROOT = "neoragex-plugins";
 
@@ -41,7 +36,7 @@ public final class MameActivity extends SDLActivity {
         File snapshots = childDirectory(root, "snapshots");
         File plugins = childDirectory(root, "plugins");
 
-        return new String[] {
+        String[] arguments = {
                 "-rompath", roms.getAbsolutePath(),
                 "-homepath", root.getAbsolutePath(),
                 "-cfg_directory", config.getAbsolutePath(),
@@ -51,6 +46,16 @@ public final class MameActivity extends SDLActivity {
                 "-plugins",
                 "-plugin", "neoragexcombo"
         };
+
+        String gameId = getIntent().getStringExtra(EXTRA_GAME_ID);
+        if (gameId == null || !gameId.matches("[a-z0-9][a-z0-9_-]*")) {
+            return arguments;
+        }
+
+        String[] gameArguments = new String[arguments.length + 1];
+        System.arraycopy(arguments, 0, gameArguments, 0, arguments.length);
+        gameArguments[arguments.length] = gameId;
+        return gameArguments;
     }
 
     private void prepareDirectories() {
