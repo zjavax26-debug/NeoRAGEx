@@ -25,9 +25,10 @@ public final class ComboSequence {
     public static final int D = 1 << 7;
     public static final int START = 1 << 8;
     public static final int SELECT = 1 << 9;
+    public static final int COIN = 1 << 10;
 
     public static final int ALL_BUTTONS =
-            UP | DOWN | LEFT | RIGHT | A | B | C | D | START | SELECT;
+            UP | DOWN | LEFT | RIGHT | A | B | C | D | START | SELECT | COIN;
 
     private final String name;
     private final String gameId;
