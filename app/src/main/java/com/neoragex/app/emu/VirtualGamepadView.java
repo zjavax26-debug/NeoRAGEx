@@ -34,6 +34,9 @@ public final class VirtualGamepadView extends View {
 
     private static final int KEY_START = KeyEvent.KEYCODE_1;
     private static final int KEY_COIN = KeyEvent.KEYCODE_5;
+    private static final int KEY_MENU = KeyEvent.KEYCODE_TAB;
+    private static final int KEY_MENU_SELECT = KeyEvent.KEYCODE_ENTER;
+    private static final int KEY_MENU_BACK = KeyEvent.KEYCODE_ESCAPE;
 
     private static final int[] ACTION_KEYS = { KEY_A, KEY_B, KEY_C, KEY_D };
     private static final String[] ACTION_LABELS = { "A", "B", "C", "D" };
@@ -42,6 +45,8 @@ public final class VirtualGamepadView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final SparseArray<Set<Integer>> pointerKeys = new SparseArray<>();
     private final Set<Integer> pressedKeys = new HashSet<>();
+    private final Set<Integer> menuPointers = new HashSet<>();
+    private boolean menuMode;
 
     public VirtualGamepadView(Context context) {
         super(context);
@@ -59,6 +64,9 @@ public final class VirtualGamepadView extends View {
         if (width <= 0f || height <= 0f) {
             return;
         }
+
+        drawMenuButton(canvas, width * 0.5f, height * 0.105f,
+                height * 0.19f, height * 0.062f);
 
         float dpadX = width * 0.15f;
         float dpadY = height * 0.75f;
@@ -81,9 +89,31 @@ public final class VirtualGamepadView extends View {
         float utilityHeight = height * 0.064f;
         float utilityWidth = height * 0.16f;
         drawPillButton(canvas, width * 0.48f, utilityY,
-                utilityWidth, utilityHeight, "START", KEY_START);
+                utilityWidth, utilityHeight, menuMode ? "OK" : "START",
+                menuMode ? KEY_MENU_SELECT : KEY_START);
         drawPillButton(canvas, width * 0.59f, utilityY,
-                utilityWidth, utilityHeight, "COIN", KEY_COIN);
+                utilityWidth, utilityHeight, menuMode ? "BACK" : "COIN",
+                menuMode ? KEY_MENU_BACK : KEY_COIN);
+    }
+
+    private void drawMenuButton(Canvas canvas, float centerX, float centerY,
+                                float width, float height) {
+        RectF bounds = new RectF(centerX - width * 0.5f, centerY - height * 0.5f,
+                centerX + width * 0.5f, centerY + height * 0.5f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(menuMode ? 0xCFFFFFFF : 0x65000000);
+        canvas.drawRoundRect(bounds, height * 0.45f, height * 0.45f, paint);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(Math.max(1f, height * 0.06f));
+        paint.setColor(0xBFFFFFFF);
+        canvas.drawRoundRect(bounds, height * 0.45f, height * 0.45f, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        paint.setTextSize(height * 0.43f);
+        paint.setColor(menuMode ? 0xFF202020 : 0xFFFFFFFF);
+        String label = menuMode ? "GAME" : "MENU";
+        float textY = centerY - (paint.ascent() + paint.descent()) * 0.5f;
+        canvas.drawText(label, centerX - paint.measureText(label) * 0.5f, textY, paint);
     }
 
     private void drawCircleButton(Canvas canvas, float centerX, float centerY,
@@ -137,23 +167,39 @@ public final class VirtualGamepadView extends View {
 
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-            case MotionEvent.ACTION_POINTER_DOWN:
-                updatePointer(event.getPointerId(actionIndex),
-                        event.getX(actionIndex), event.getY(actionIndex));
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                int pointerId = event.getPointerId(actionIndex);
+                float x = event.getX(actionIndex);
+                float y = event.getY(actionIndex);
+                if (isMenuButtonAt(x, y)) {
+                    boolean alreadyPressed = !menuPointers.isEmpty();
+                    menuPointers.add(pointerId);
+                    pointerKeys.remove(pointerId);
+                    if (!alreadyPressed) {
+                        toggleMenuMode();
+                    }
+                } else {
+                    updatePointer(pointerId, x, y);
+                }
                 break;
+            }
 
             case MotionEvent.ACTION_MOVE:
                 updateAllPointers(event, -1);
                 break;
 
-            case MotionEvent.ACTION_POINTER_UP:
-                pointerKeys.remove(event.getPointerId(actionIndex));
+            case MotionEvent.ACTION_POINTER_UP: {
+                int pointerId = event.getPointerId(actionIndex);
+                pointerKeys.remove(pointerId);
+                menuPointers.remove(pointerId);
                 updateAllPointers(event, actionIndex);
                 break;
+            }
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 pointerKeys.clear();
+                menuPointers.clear();
                 break;
 
             default:
@@ -165,12 +211,22 @@ public final class VirtualGamepadView extends View {
         return true;
     }
 
+    private boolean isMenuButtonAt(float x, float y) {
+        float width = getWidth();
+        float height = getHeight();
+        return isInsideRect(x, y, width * 0.5f, height * 0.105f,
+                height * 0.19f * 0.65f, height * 0.062f * 0.85f);
+    }
+
     private void updateAllPointers(MotionEvent event, int excludedIndex) {
         for (int i = 0; i < event.getPointerCount(); i++) {
             if (i == excludedIndex) {
                 continue;
             }
-            updatePointer(event.getPointerId(i), event.getX(i), event.getY(i));
+            int pointerId = event.getPointerId(i);
+            if (!menuPointers.contains(pointerId)) {
+                updatePointer(pointerId, event.getX(i), event.getY(i));
+            }
         }
     }
 
@@ -223,11 +279,11 @@ public final class VirtualGamepadView extends View {
         float utilityWidth = height * 0.16f;
         if (isInsideRect(x, y, width * 0.48f, utilityY,
                 utilityWidth * 0.5f, utilityHeight * 0.65f)) {
-            result.add(KEY_START);
+            result.add(menuMode ? KEY_MENU_SELECT : KEY_START);
         }
         if (isInsideRect(x, y, width * 0.59f, utilityY,
                 utilityWidth * 0.5f, utilityHeight * 0.65f)) {
-            result.add(KEY_COIN);
+            result.add(menuMode ? KEY_MENU_BACK : KEY_COIN);
         }
 
         return result;
@@ -244,6 +300,16 @@ public final class VirtualGamepadView extends View {
                                         float centerY, float halfWidth, float halfHeight) {
         return Math.abs(x - centerX) <= halfWidth
                 && Math.abs(y - centerY) <= halfHeight;
+    }
+
+    private void toggleMenuMode() {
+        releasePressedKeys();
+        menuMode = !menuMode;
+        if (!SDLActivity.mBrokenLibraries) {
+            SDLActivity.onNativeKeyDown(KEY_MENU);
+            SDLActivity.onNativeKeyUp(KEY_MENU);
+        }
+        invalidate();
     }
 
     private void synchronizeNativeKeys() {
@@ -272,7 +338,7 @@ public final class VirtualGamepadView extends View {
         pressedKeys.addAll(nextPressedKeys);
     }
 
-    public void releaseAllKeys() {
+    private void releasePressedKeys() {
         pointerKeys.clear();
         if (!SDLActivity.mBrokenLibraries) {
             for (Integer keyCode : pressedKeys) {
@@ -280,6 +346,11 @@ public final class VirtualGamepadView extends View {
             }
         }
         pressedKeys.clear();
+    }
+
+    public void releaseAllKeys() {
+        releasePressedKeys();
+        menuPointers.clear();
         invalidate();
     }
 }
