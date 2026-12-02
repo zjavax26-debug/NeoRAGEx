@@ -58,7 +58,6 @@ jobs:
       - name: Build SDL2 for Android ARM64
         env:
           SDL_INSTALL_ROOT: ${{ github.workspace }}/SDL-Android-arm64
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
         run: |
           cmake -S sdl-source -B build-sdl-arm64 \
             -DANDROID_PLATFORM=android-26 \
@@ -79,7 +78,6 @@ jobs:
 
       - name: Build Neo Geo-only MAME runtime
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
           SDL_INSTALL_ROOT: ${{ github.workspace }}/SDL-Android-arm64
           BUILD_JOBS: "2"
           MAME_SOURCE_DIR: mame-source
