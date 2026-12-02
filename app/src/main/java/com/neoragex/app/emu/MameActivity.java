@@ -38,6 +38,10 @@ public final class MameActivity extends SDLActivity {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT);
             mLayout.addView(gamepadView, overlayParams);
+            // Keep the gamepad above the SDL surface and all native content.
+            gamepadView.setElevation(12f * getResources().getDisplayMetrics().density);
+            gamepadView.bringToFront();
+            mLayout.invalidate();
         }
     }
 
