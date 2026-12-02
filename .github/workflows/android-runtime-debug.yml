@@ -43,10 +43,10 @@ jobs:
             status="completed"
             conclusion="${{ github.event.workflow_run.conclusion }}"
           else
-            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mame-android-arm64.yml/runs?per_page=100&status=completed")"
-            # Prefer the most recent successful build. A newer failed or
-            # still-running attempt must not hide an older usable artifact.
-            run_id="$(jq -r '[.workflow_runs[] | select(.status == "completed" and .conclusion == "success")][0].id // empty' <<< "$response")"
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100")"
+            # Select the newest successful main-branch build by timestamp.
+            # A newer failed or still-running attempt must not hide a usable artifact.
+            run_id="$(jq -r '[.workflow_runs[] | select(.name == "Build MAME Neo Geo runtime (ARM64)" and .head_branch == "main" and .status == "completed" and .conclusion == "success")] | sort_by(.created_at) | last | .id // empty' <<< "$response")"
             if [[ -n "$run_id" ]]; then
               status="completed"
               conclusion="success"
