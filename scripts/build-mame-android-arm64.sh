@@ -85,7 +85,13 @@ fi
 
 for library in libmain.so libSDL2.so libc++_shared.so; do
   echo "Before strip: $(du -h "$NATIVE_LIB_DIR/$library" | cut -f1) $library"
-  "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  if [[ "$library" == "libmain.so" ]]; then
+    # SDLActivity resolves this entry point with dlsym(); preserve it while
+    # removing other symbols that are not required for relocations.
+    "$STRIP_TOOL" --strip-unneeded --keep-symbol=SDL_main "$NATIVE_LIB_DIR/$library"
+  else
+    "$STRIP_TOOL" --strip-unneeded "$NATIVE_LIB_DIR/$library"
+  fi
 
   if "$READELF_TOOL" -S "$NATIVE_LIB_DIR/$library" | grep -qF '.debug_'; then
     echo "Debug sections remain after stripping: $library" >&2
