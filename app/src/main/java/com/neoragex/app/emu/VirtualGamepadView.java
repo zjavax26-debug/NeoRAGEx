@@ -270,9 +270,11 @@ public final class VirtualGamepadView extends View {
         float buttonHeight = getHeight() * 0.062f;
         float centerY = utilityButtonCenterY();
         drawPillButton(canvas, utilityButtonCenterX(false), centerY,
-                buttonWidth, buttonHeight, "START", KEY_START);
+                buttonWidth, buttonHeight, menuMode ? "OK" : "START",
+                menuMode ? KEY_MENU_SELECT : KEY_START);
         drawPillButton(canvas, utilityButtonCenterX(true), centerY,
-                buttonWidth, buttonHeight, "COIN", KEY_COIN);
+                buttonWidth, buttonHeight, menuMode ? "BACK" : "COIN",
+                menuMode ? KEY_MENU_BACK : KEY_COIN);
     }
 
     private float menuButtonWidth() {
@@ -438,18 +440,11 @@ public final class VirtualGamepadView extends View {
         float utilityWidth = utilityButtonWidth();
         if (isInsideRect(x, y, utilityButtonCenterX(false), utilityY,
                 utilityWidth * 0.58f, utilityHeight * 0.70f)) {
-            keys.add(KEY_START);
+            keys.add(menuMode ? KEY_MENU_SELECT : KEY_START);
         }
         if (isInsideRect(x, y, utilityButtonCenterX(true), utilityY,
                 utilityWidth * 0.58f, utilityHeight * 0.70f)) {
-            keys.add(KEY_COIN);
-        }
-
-        float menuWidth = menuButtonWidth();
-        float menuHeight = menuButtonHeight();
-        if (isInsideRect(x, y, menuButtonCenterX(), menuButtonCenterY(),
-                menuWidth * 0.62f, menuHeight * 0.85f)) {
-            // Handled as a toggle on ACTION_DOWN, not as a held game key.
+            keys.add(menuMode ? KEY_MENU_BACK : KEY_COIN);
         }
         return keys;
     }
