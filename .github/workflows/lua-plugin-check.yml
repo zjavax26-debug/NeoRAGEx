@@ -1,0 +1,32 @@
+name: Lua plugin syntax check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "plugins/**"
+      - ".github/workflows/lua-plugin-check.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "plugins/**"
+      - ".github/workflows/lua-plugin-check.yml"
+  workflow_dispatch:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Lua and JSON tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.4 jq
+
+      - name: Check Lua syntax
+        run: luac5.4 -p plugins/neoragexcombo/init.lua
+
+      - name: Check plugin manifest
+        run: jq empty plugins/neoragexcombo/plugin.json
