@@ -214,7 +214,9 @@ public final class MainActivity extends Activity {
         }
 
         fileName = fileName.substring(fileName.lastIndexOf('/') + 1);
-        if (!fileName.matches("(?i)[a-z0-9][a-z0-9_-]*\\\\.zip")) {
+        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".zip")
+                || !fileName.substring(0, fileName.length() - 4)
+                        .matches("(?i)[a-z0-9][a-z0-9_-]*")) {
             Toast.makeText(this,
                     "Choose a ZIP named with its MAME short name, for example kof2002.zip.",
                     Toast.LENGTH_LONG).show();
