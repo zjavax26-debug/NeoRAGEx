@@ -30,6 +30,7 @@ public final class VirtualGamepadView extends View {
 
     private static final int KEY_A = KeyEvent.KEYCODE_CTRL_LEFT;
     private static final int KEY_B = KeyEvent.KEYCODE_ALT_LEFT;
+    private static final int KEY_C = KeyEvent.KEYCODE_SPACE;
     private static final int KEY_D = KeyEvent.KEYCODE_SHIFT_LEFT;
 
     private static final int KEY_START = KeyEvent.KEYCODE_1;
@@ -127,7 +128,7 @@ public final class VirtualGamepadView extends View {
         drawActionButton(canvas, centerX + sideOffset, middleY, radius,
                 "D", pressedKeys.contains(KEY_D));
         drawActionButton(canvas, centerX, getHeight() * 0.79f, radius,
-                "AB", isChordPressed(KEY_A, KEY_B));
+                "CB", isChordPressed(KEY_C, KEY_B));
     }
 
     private void drawActionButton(Canvas canvas, float centerX, float centerY,
@@ -431,7 +432,7 @@ public final class VirtualGamepadView extends View {
             keys.add(KEY_D);
         }
         if (isInsideCircle(x, y, centerX, getHeight() * 0.79f, radius * 1.18f)) {
-            keys.add(KEY_A);
+            keys.add(KEY_C);
             keys.add(KEY_B);
         }
 
@@ -479,11 +480,10 @@ public final class VirtualGamepadView extends View {
         joystickKeys.clear();
         releasePressedKeys();
 
+        // The MENU key is deliberately not pulsed here. synchronizeNativeKeys()
+        // keeps TAB down for the full MENU touch, so MAME can sample it on a
+        // frame instead of missing an immediate down/up pair.
         menuMode = !menuMode;
-        if (!SDLActivity.mBrokenLibraries) {
-            SDLActivity.onNativeKeyDown(KEY_MENU);
-            SDLActivity.onNativeKeyUp(KEY_MENU);
-        }
         invalidate();
     }
 
@@ -498,6 +498,12 @@ public final class VirtualGamepadView extends View {
             if (keys != null) {
                 nextPressedKeys.addAll(keys);
             }
+        }
+
+        // Treat MENU exactly like a held virtual key. It is released when the
+        // last finger leaves the MENU hit area (ACTION_POINTER_UP/ACTION_UP).
+        if (!menuPointers.isEmpty()) {
+            nextPressedKeys.add(KEY_MENU);
         }
 
         if (!SDLActivity.mBrokenLibraries) {
