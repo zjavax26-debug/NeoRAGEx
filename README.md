@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** The bootstrap integrated ARM64 debug APK was tested on an Android device; several Neo Geo ROMs launched and video and audio worked. A later integrated APK now includes a transparent on-screen controller and the stripped ARM64 native runtime. The new controls and this optimized package still need device verification. These tests do not establish compatibility with every Android 8+ device or every ROM.
+> **Status:** The integrated ARM64 debug APK has been tested on an Android device. Several Neo Geo ROMs launch, video and audio work, and the on-screen controls (directions, A/B/C/D, Start and Coin) are functional. The optimized stripped-runtime package is also confirmed working. The next milestone is validating the in-game MAME menu and frame-based combo recording. These tests do not establish compatibility with every Android 8+ device or every ROM.
 
 ## Project goals
 
@@ -20,7 +20,7 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 
 | Component | Responsibility |
 | --- | --- |
-| Android app | ROM ZIP import and library, BIOS recognition, game selection, settings, initial virtual gamepad and activity lifecycle |
+| Android app | ROM ZIP import and library, BIOS recognition, game selection, settings, virtual gamepad, in-game MAME menu access and activity lifecycle |
 | Neo Geo runtime | MAME-derived Neo Geo emulation, video, audio and controls |
 | Combo recorder | Capture the effective Neo Geo input state on each emulated frame (MAME Lua prototype added) |
 | Combo library | Store, name, import and export recorded sequences |
@@ -52,7 +52,7 @@ GitHub Actions provides two distinct artifacts:
 - **\`NeoRAGEx-shell-debug\`** — Android interface and ROM library only. It does not contain the MAME runtime, and the app warns instead of trying to launch a game.
 - **\`NeoRAGEx-debug-ARM64\`** — the integrated debug APK, produced only after the ARM64 native build succeeds. It includes \`libmain.so\`, \`libSDL2.so\` and \`libc++_shared.so\`.
 
-The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated APK now packages the stripped ARM64 runtime while preserving SDL's exported entry point. Several ROMs, video and audio have been confirmed on one device using the earlier bootstrap package. The initial touch controller is built from MAME's default arcade keyboard bindings and still requires real-gameplay verification.
+The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated APK packages the stripped ARM64 runtime while preserving SDL's exported entry point. Several ROMs, video, audio and the complete touch-control set have been confirmed on one device.
 
 ## ROMs and BIOS
 
@@ -64,9 +64,11 @@ The current library imports MAME-style ZIP archives using the game short name as
 
 - The MAME source is fetched as a pinned upstream source revision during the native build rather than copied wholesale into this repository.
 - The first native target is a minimal ARM64 Neo Geo build. Additional ABIs will be considered after device testing.
-- The initial virtual gamepad sends MAME's documented default Player 1 keys: arrow keys, Left Ctrl, Left Alt, Space, Left Shift, 1 (Start) and 5 (Coin). These bindings are configurable in MAME; verify the controls on the target device before relying on them.
+- The touch controller uses MAME's default Player 1 keyboard bindings. Its **MENU/GAME** button sends Tab to open or close MAME's UI; while menu mode is active, the Start and Coin positions become **OK** and **BACK** for menu navigation.
 - Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
-- Combo capture has a MAME Lua frame-notifier prototype; input mapping and saved files still need validation during real gameplay. Internal combo playback is not implemented yet.
+- Combo recording uses MAME's documented frame-complete notifier and per-screen frame counter. Input mapping, file creation and timing still require real-gameplay validation.
+- The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input.
+- Internal combo playback is not implemented yet.
 
 ## License
 
