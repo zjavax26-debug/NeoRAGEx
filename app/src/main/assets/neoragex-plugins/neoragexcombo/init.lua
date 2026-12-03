@@ -1,12 +1,12 @@
 -- license:BSD-3-Clause
 -- NeoRAGEx frame-based combo recorder for MAME 0.289.
 --
--- This plugin records the actual emulated input state once per completed
--- emulation frame. It writes the portable neoragex.combo JSON format.
+-- This plugin records the effective emulated input state once per completed
+-- machine frame and writes the portable neoragex.combo JSON format.
 
 local exports = {
     name = "neoragexcombo",
-    version = "0.3.0",
+    version = "0.4.0",
     description = "NeoRAGEx frame-based combo recorder",
     license = "BSD-3-Clause",
     author = { name = "NeoRAGEx contributors" }
@@ -17,6 +17,8 @@ local stop_subscription
 
 function exports.startplugin()
     local recording = false
+    local capture_failed = false
+    local capture_error
     local selected_player = 1
     local ioport
     local screen
@@ -28,6 +30,8 @@ function exports.startplugin()
     local game_id
     local frame_rate_hz
     local frame_count = 0
+    local frame_index = 0
+    local current_phase = "idle"
 
     local BUTTON_BITS = {
         UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8,
@@ -84,12 +88,16 @@ function exports.startplugin()
 
         local result = {}
         for _, definition in ipairs(definitions) do
-            local input_type = find_type(definition[2])
-            if input_type then
+            local entry = find_type(definition[2])
+            if entry then
+                -- Store the enum and zero-based player separately. This uses
+                -- the explicit ioport:type_pressed(enum, player) API form.
                 result[#result + 1] = {
                     name = definition[1],
                     bit = BUTTON_BITS[definition[1]],
-                    input_type = input_type
+                    input_type = entry.type,
+                    player = entry.player,
+                    token = entry.token
                 }
             end
         end
@@ -99,7 +107,8 @@ function exports.startplugin()
     local function current_buttons()
         local buttons = {}
         for _, item in ipairs(mapped_inputs) do
-            if ioport:type_pressed(item.input_type) then
+            current_phase = "reading " .. tostring(item.token)
+            if ioport:type_pressed(item.input_type, item.player) then
                 buttons[#buttons + 1] = item.name
             end
         end
@@ -136,7 +145,7 @@ function exports.startplugin()
     end
 
     local function save_recording()
-        if not first_frame or not last_frame or last_frame < first_frame then
+        if first_frame == nil or last_frame == nil or last_frame < first_frame then
             manager.machine:popmessage("NeoRAGEx: no frames were captured.")
             return false
         end
@@ -177,6 +186,7 @@ function exports.startplugin()
             pcall(function() file:close() end)
             os.remove(temporary_path)
             manager.machine:popmessage("NeoRAGEx: combo save failed.")
+            emu.print_error("[NeoRAGEx Combo Recorder] save failed: " .. tostring(write_error))
             return false
         end
 
@@ -184,6 +194,7 @@ function exports.startplugin()
         if not renamed then
             os.remove(temporary_path)
             manager.machine:popmessage("NeoRAGEx: could not finalize combo: " .. tostring(rename_error))
+            emu.print_error("[NeoRAGEx Combo Recorder] rename failed: " .. tostring(rename_error))
             return false
         end
 
@@ -192,16 +203,47 @@ function exports.startplugin()
         return true
     end
 
-    local function reset_recording()
-        recording = false
+    local function clear_capture_data()
         events = {}
         first_frame = nil
         last_frame = nil
         last_state_key = nil
         frame_count = 0
+        frame_index = 0
+    end
+
+    local function reset_recording()
+        recording = false
+        capture_failed = false
+        capture_error = nil
+        current_phase = "idle"
+        clear_capture_data()
+    end
+
+    local function report_error(phase, err)
+        local detail = tostring(err):gsub("[%c]", " ")
+        capture_error = (tostring(phase) .. ": " .. detail):sub(1, 132)
+        if recording then
+            -- Keep the session in the recording state until the user
+            -- acknowledges it with Stop/Save or Discard. The menu may still
+            -- be displaying the item list built before this frame callback.
+            capture_failed = true
+        end
+
+        local diagnostic = "[NeoRAGEx Combo Recorder] " .. capture_error
+        emu.print_error(diagnostic)
+        pcall(function()
+            manager.machine:logerror(diagnostic .. "\n")
+        end)
+        manager.machine:popmessage(
+            "NeoRAGEx: capture failed (" .. tostring(phase) .. "). Check MAME log.")
     end
 
     local function start_recording()
+        capture_error = nil
+        capture_failed = false
+        clear_capture_data()
+
         mapped_inputs = map_player_inputs(selected_player)
         if #mapped_inputs == 0 then
             manager.machine:popmessage("NeoRAGEx: no controller inputs found for this player.")
@@ -209,12 +251,9 @@ function exports.startplugin()
         end
 
         -- MAME exposes screens as a device enumerator, not a Lua table.
-        -- Device enumerators must be traversed with pairs(); next() cannot
-        -- iterate them directly and raises an error in MAME 0.289.
+        -- Device enumerators must be traversed with pairs().
         screen = nil
-        local screen_tag
-        for tag, candidate in pairs(manager.machine.screens) do
-            screen_tag = tag
+        for _, candidate in pairs(manager.machine.screens) do
             screen = candidate
             break
         end
@@ -234,11 +273,7 @@ function exports.startplugin()
             frame_rate_hz = 59.1856
         end
 
-        events = {}
-        first_frame = nil
-        last_frame = nil
-        last_state_key = nil
-        frame_count = 0
+        current_phase = "starting capture"
         recording = true
         manager.machine:popmessage(
             string.format("NeoRAGEx: recording Player %d. Open Combo Recorder to stop and save.", selected_player))
@@ -246,30 +281,40 @@ function exports.startplugin()
 
     local function stop_recording(save)
         if not recording then
+            manager.machine:popmessage("NeoRAGEx: no active recording.")
             return
         end
+
         recording = false
-        if save then
+        if capture_failed then
+            manager.machine:popmessage("NeoRAGEx: failed capture discarded. Check MAME log.")
+        elseif save then
             save_recording()
         else
             manager.machine:popmessage("NeoRAGEx: recording discarded.")
         end
-        reset_recording()
+
+        capture_failed = false
+        current_phase = "idle"
+        clear_capture_data()
     end
 
     local function process_frame()
-        if not recording or manager.machine.paused then
+        current_phase = "checking emulation state"
+        if manager.machine.paused then
             return
         end
 
-        local frame = screen.frame_number
-        if last_frame and frame <= last_frame then
-            return
-        end
-
+        -- The machine-frame notifier is called once after each completed
+        -- emulated frame. A local counter avoids depending on a screen device's
+        -- frame counter while keeping the combo timing frame-accurate.
+        current_phase = "sampling controller inputs"
         local buttons = current_buttons()
+
+        current_phase = "building frame state"
+        local frame = frame_index
         local state_key = table.concat(buttons, ",")
-        if not first_frame then
+        if first_frame == nil then
             first_frame = frame
         end
 
@@ -283,33 +328,34 @@ function exports.startplugin()
 
         last_frame = frame
         frame_count = frame_count + 1
+        frame_index = frame_index + 1
+        current_phase = "idle"
     end
 
     local function menu_populate()
-        local items = {
-            { "NeoRAGEx Combo Recorder", "", "off" },
-            { "---", "", "off" }
-        }
-
-        if recording then
-            items[#items + 1] = { "Stop and Save Recording", "", "" }
-            items[#items + 1] = { "Discard Recording", "", "" }
-            items[#items + 1] = {
-                "Recorded frames", tostring(frame_count), "off"
-            }
-            items[#items + 1] = {
-                "Input changes", tostring(#events), "off"
-            }
-            items[#items + 1] = {
-                "Player", tostring(selected_player), "off"
-            }
+        local status
+        if capture_error then
+            status = "Error: " .. capture_error:sub(1, 84)
+        elseif recording then
+            status = capture_failed and "Capture failed - stop or discard" or "Recording"
         else
-            items[#items + 1] = { "Start Recording", "", "" }
-            items[#items + 1] = {
-                "Player", tostring(selected_player), "lr"
-            }
+            status = "Ready"
         end
-        return items
+
+        -- Keep action indices fixed. A frame error can occur while MAME is
+        -- showing this menu; stable rows prevent a stale Stop item from being
+        -- interpreted as Start after the capture state changes.
+        return {
+            { "NeoRAGEx Combo Recorder", "", "off" },
+            { "---", "", "off" },
+            { recording and "Stop and Save Recording" or "Start Recording", "", "" },
+            { "Discard Recording", "", recording and "" or "off" },
+            { "Recorded frames", tostring(frame_count), "off" },
+            { "Input changes", tostring(#events), "off" },
+            { "Mapped controls", tostring(#mapped_inputs), "off" },
+            { "Player", tostring(selected_player), recording and "off" or "lr" },
+            { "Status", status, "off" }
+        }
     end
 
     local function menu_callback_impl(index, event)
@@ -317,27 +363,25 @@ function exports.startplugin()
             return false
         end
 
-        if recording then
-            if index == 3 and event == "select" then
-                stop_recording(true)
-                return true
-            elseif index == 4 and event == "select" then
-                stop_recording(false)
-                return true
-            end
-            return false
-        end
-
         if index == 3 and event == "select" then
-            local ok, err = pcall(start_recording)
-            if not ok then
-                recording = false
-                local detail = tostring(err):gsub("[%c]", " ")
-                emu.print_error("[NeoRAGEx Combo Recorder] start failed: " .. tostring(err))
-                manager.machine:popmessage("NeoRAGEx start error: " .. detail:sub(1, 112))
+            if recording then
+                stop_recording(true)
+            else
+                local ok, err = pcall(start_recording)
+                if not ok then
+                    recording = false
+                    capture_failed = false
+                    report_error("start", err)
+                end
             end
             return true
-        elseif index == 4 and ((event == "left") or (event == "right") or (event == "select")) then
+        elseif index == 4 and event == "select" then
+            if recording then
+                stop_recording(false)
+            end
+            return true
+        elseif index == 8 and not recording
+                and (event == "left" or event == "right" or event == "select") then
             selected_player = (selected_player == 1) and 2 or 1
             return true
         end
@@ -347,9 +391,7 @@ function exports.startplugin()
     local function menu_callback(index, event)
         local ok, result = pcall(menu_callback_impl, index, event)
         if not ok then
-            recording = false
-            emu.print_error("[NeoRAGEx Combo Recorder] menu callback failed: " .. tostring(result))
-            manager.machine:popmessage("NeoRAGEx: menu action failed. Check the MAME log.")
+            report_error("menu action", result)
             return true
         end
         return result
@@ -370,15 +412,13 @@ function exports.startplugin()
     end
 
     local function process_frame_guarded()
-        if not recording then
+        if not recording or capture_failed then
             return
         end
 
         local ok, err = pcall(process_frame)
         if not ok then
-            recording = false
-            emu.print_error("[NeoRAGEx Combo Recorder] frame capture failed: " .. tostring(err))
-            manager.machine:popmessage("NeoRAGEx: recording stopped because of an input error. Check the MAME log.")
+            report_error(current_phase, err)
         end
     end
 
