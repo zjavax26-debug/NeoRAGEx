@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "plugins/**"
+      - "app/src/main/assets/neoragex-plugins/**"
       - ".github/workflows/lua-plugin-check.yml"
   workflow_dispatch:
 
@@ -30,14 +31,27 @@ jobs:
         run: |
           luac5.4 -p plugins/boot.lua
           luac5.4 -p plugins/neoragexcombo/init.lua
+          luac5.4 -p plugins/json/init.lua
           luac5.4 -p app/src/main/assets/neoragex-plugins/boot.lua
           luac5.4 -p app/src/main/assets/neoragex-plugins/neoragexcombo/init.lua
+          luac5.4 -p app/src/main/assets/neoragex-plugins/json/init.lua
 
-      - name: Check plugin bootstrap and manifest packaging
+      - name: Check plugin bootstrap, library and asset packaging
         run: |
           test -s app/src/main/assets/neoragex-plugins/boot.lua
           diff -q plugins/boot.lua app/src/main/assets/neoragex-plugins/boot.lua
+
           diff -q plugins/neoragexcombo/init.lua app/src/main/assets/neoragex-plugins/neoragexcombo/init.lua
           jq -e '.plugin.name == "neoragexcombo" and .plugin.start == "true"' plugins/neoragexcombo/plugin.json
           jq -e '.plugin.name == "neoragexcombo" and .plugin.start == "true"' app/src/main/assets/neoragex-plugins/neoragexcombo/plugin.json
           diff -q plugins/neoragexcombo/plugin.json app/src/main/assets/neoragex-plugins/neoragexcombo/plugin.json
+
+          test -s plugins/json/init.lua
+          test -s plugins/json/LICENSE
+          test -s app/src/main/assets/neoragex-plugins/json/init.lua
+          test -s app/src/main/assets/neoragex-plugins/json/LICENSE
+          jq -e '.plugin.name == "json" and .plugin.type == "library"' plugins/json/plugin.json
+          jq -e '.plugin.name == "json" and .plugin.type == "library"' app/src/main/assets/neoragex-plugins/json/plugin.json
+          diff -q plugins/json/init.lua app/src/main/assets/neoragex-plugins/json/init.lua
+          diff -q plugins/json/plugin.json app/src/main/assets/neoragex-plugins/json/plugin.json
+          diff -q plugins/json/LICENSE app/src/main/assets/neoragex-plugins/json/LICENSE
