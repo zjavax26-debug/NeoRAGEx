@@ -42,7 +42,8 @@ The order is intentionally conservative: prove the native emulator path before i
 - [ ] Verify Start Recording starts a session and changes the menu to Stop and Save Recording.
 - [ ] Confirm **Plugin Options** appears in the MAME main menu and contains **NeoRAGEx Combo Recorder**.
 - [ ] Open the recorder menu from the touch interface and verify Start/Stop/Save works.
-- [ ] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
+- [x] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
+- [x] Add a Combo Library screen showing saved sequence metadata, details and delete confirmation; refresh it when returning from gameplay.
 - [x] Define the versioned combo file format and JSON codec.
 - [x] Add private local save, load, list and delete storage APIs.
 - [ ] Add rename and user-facing import/export.
