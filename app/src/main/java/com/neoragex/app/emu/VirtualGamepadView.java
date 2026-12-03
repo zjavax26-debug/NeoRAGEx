@@ -291,7 +291,9 @@ public final class VirtualGamepadView extends View {
     }
 
     private float menuButtonWidth() {
-        return Math.min(getHeight() * 0.20f, getWidth() * 0.16f);
+        // Match the top utility buttons so the menu toggle fits in the
+        // letterboxed side area instead of covering MAME pop-up messages.
+        return utilityButtonWidth();
     }
 
     private float menuButtonHeight() {
@@ -299,11 +301,18 @@ public final class VirtualGamepadView extends View {
     }
 
     private float menuButtonCenterX() {
-        return getWidth() * 0.50f;
+        float margin = leftSideMargin();
+        if (margin >= getHeight() * 0.10f) {
+            // Mirror the right-side utility-button position.
+            return getWidth() - margin * 0.70f;
+        }
+        // On screens without a useful side margin, keep it inside the
+        // upper-right corner with a small edge inset.
+        return getWidth() * 0.90f;
     }
 
     private float menuButtonCenterY() {
-        return getHeight() * 0.91f;
+        return utilityButtonCenterY();
     }
 
     @Override
