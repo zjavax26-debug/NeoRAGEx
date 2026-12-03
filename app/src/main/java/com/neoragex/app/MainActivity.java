@@ -17,6 +17,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.neoragex.app.combo.ComboLibrary;
+import com.neoragex.app.combo.ComboSequence;
 import com.neoragex.app.emu.MameActivity;
 
 import java.io.File;
@@ -27,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
@@ -41,6 +44,9 @@ public final class MainActivity extends Activity {
     private LinearLayout romList;
     private TextView libraryStatus;
     private Button importButton;
+
+    private LinearLayout comboList;
+    private TextView comboLibraryStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,6 +106,21 @@ public final class MainActivity extends Activity {
                 "Frame-based recording",
                 "While a game is running, open MAME's menu and choose NeoRAGEx Combo Recorder to record or save a button sequence.");
 
+        addSectionTitle(content, "Combo Library");
+        Button refreshComboButton = createButton("Refresh Combo Library", false);
+        refreshComboButton.setOnClickListener(view -> refreshComboLibrary());
+        addButtonTo(content, refreshComboButton);
+
+        comboLibraryStatus = new TextView(this);
+        comboLibraryStatus.setTextColor(secondaryText);
+        comboLibraryStatus.setTextSize(13);
+        comboLibraryStatus.setPadding(0, dp(4), 0, dp(10));
+        content.addView(comboLibraryStatus);
+
+        comboList = new LinearLayout(this);
+        comboList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(comboList);
+
         TextView legalNote = new TextView(this);
         legalNote.setText("ROMs and BIOS files are not included. Import only files you are legally entitled to use.");
         legalNote.setTextColor(secondaryText);
@@ -111,6 +132,157 @@ public final class MainActivity extends Activity {
         setContentView(scrollView);
 
         refreshRomLibrary();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // MAME writes recordings while its activity is in the foreground.
+        // Refresh when returning here so newly saved combos appear immediately.
+        refreshComboLibrary();
+    }
+
+    private void refreshComboLibrary() {
+        if (comboList == null || comboLibraryStatus == null) {
+            return;
+        }
+
+        comboLibraryStatus.setText("Loading saved combos…");
+        Thread worker = new Thread(() -> {
+            List<ComboLibrary.Entry> entries = null;
+            String error = null;
+            try {
+                ComboLibrary library = new ComboLibrary(getApplicationContext());
+                entries = library.list();
+            } catch (Exception exception) {
+                error = exception.getMessage();
+                if (error == null || error.trim().isEmpty()) {
+                    error = exception.getClass().getSimpleName();
+                }
+            }
+
+            final List<ComboLibrary.Entry> loadedEntries = entries;
+            final String loadError = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+
+                comboList.removeAllViews();
+                if (loadError != null) {
+                    comboLibraryStatus.setText("Could not load saved combos.");
+                    addInfoCard(comboList, "Combo Library unavailable", loadError);
+                    return;
+                }
+
+                int count = loadedEntries == null ? 0 : loadedEntries.size();
+                comboLibraryStatus.setText(count + " saved combo(s)");
+                if (count == 0) {
+                    addInfoCard(comboList, "No saved combos yet",
+                            "Record a sequence during gameplay and choose Stop and Save Recording. It will appear here when you return from the game.");
+                    return;
+                }
+
+                for (ComboLibrary.Entry entry : loadedEntries) {
+                    addComboRow(entry);
+                }
+            });
+        }, "NeoRAGEx-combo-library");
+        worker.start();
+    }
+
+    private void addComboRow(ComboLibrary.Entry entry) {
+        ComboSequence sequence = entry.getSequence();
+        LinearLayout card = createCard();
+
+        TextView title = new TextView(this);
+        title.setText(sequence.getName());
+        title.setTextColor(primaryText);
+        title.setTextSize(15);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        card.addView(title);
+
+        double durationSeconds =
+                sequence.getDurationFrames() / sequence.getFrameRateHz();
+        String details = sequence.getGameId().toUpperCase(Locale.ROOT)
+                + " • Player " + sequence.getPlayer()
+                + " • " + sequence.getDurationFrames() + " frames"
+                + " • " + String.format(Locale.US, "%.2f s", durationSeconds);
+        TextView metadata = new TextView(this);
+        metadata.setText(details);
+        metadata.setTextColor(secondaryText);
+        metadata.setTextSize(12);
+        metadata.setPadding(0, dp(5), 0, 0);
+        card.addView(metadata);
+
+        TextView eventCount = new TextView(this);
+        eventCount.setText(sequence.getEvents().size() + " input changes");
+        eventCount.setTextColor(secondaryText);
+        eventCount.setTextSize(12);
+        eventCount.setPadding(0, dp(3), 0, 0);
+        card.addView(eventCount);
+
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(view -> showComboDetails(entry));
+        addCardTo(comboList, card);
+    }
+
+    private void showComboDetails(ComboLibrary.Entry entry) {
+        ComboSequence sequence = entry.getSequence();
+        double durationSeconds =
+                sequence.getDurationFrames() / sequence.getFrameRateHz();
+        String details = "Game: " + sequence.getGameId()
+                + "\\nPlayer: " + sequence.getPlayer()
+                + "\\nDuration: " + sequence.getDurationFrames() + " frames"
+                + " (" + String.format(Locale.US, "%.2f s", durationSeconds) + ")"
+                + "\\nFrame rate: " + String.format(Locale.US, "%.3f Hz",
+                        sequence.getFrameRateHz())
+                + "\\nInput changes: " + sequence.getEvents().size();
+
+        new AlertDialog.Builder(this)
+                .setTitle(sequence.getName())
+                .setMessage(details)
+                .setPositiveButton("Delete", (dialog, which) ->
+                        confirmDeleteCombo(entry))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void confirmDeleteCombo(ComboLibrary.Entry entry) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete combo?")
+                .setMessage("This will permanently delete " + entry.getSequence().getName() + ".")
+                .setPositiveButton("Delete", (dialog, which) -> deleteCombo(entry))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void deleteCombo(ComboLibrary.Entry entry) {
+        Thread worker = new Thread(() -> {
+            try {
+                ComboLibrary library = new ComboLibrary(getApplicationContext());
+                library.delete(entry.getId());
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
+                    Toast.makeText(this, "Combo deleted.", Toast.LENGTH_SHORT).show();
+                    refreshComboLibrary();
+                });
+            } catch (Exception exception) {
+                String message = exception.getMessage();
+                final String error = (message == null || message.trim().isEmpty())
+                        ? exception.getClass().getSimpleName() : message;
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, "Could not delete combo: " + error,
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "NeoRAGEx-combo-delete");
+        worker.start();
     }
 
     private void addSectionTitle(LinearLayout parent, String text) {
