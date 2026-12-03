@@ -233,12 +233,12 @@ public final class MainActivity extends Activity {
         double durationSeconds =
                 sequence.getDurationFrames() / sequence.getFrameRateHz();
         String details = "Game: " + sequence.getGameId()
-                + "\\nPlayer: " + sequence.getPlayer()
-                + "\\nDuration: " + sequence.getDurationFrames() + " frames"
+                + "\nPlayer: " + sequence.getPlayer()
+                + "\nDuration: " + sequence.getDurationFrames() + " frames"
                 + " (" + String.format(Locale.US, "%.2f s", durationSeconds) + ")"
-                + "\\nFrame rate: " + String.format(Locale.US, "%.3f Hz",
+                + "\nFrame rate: " + String.format(Locale.US, "%.3f Hz",
                         sequence.getFrameRateHz())
-                + "\\nInput changes: " + sequence.getEvents().size();
+                + "\nInput changes: " + sequence.getEvents().size();
 
         new AlertDialog.Builder(this)
                 .setTitle(sequence.getName())
