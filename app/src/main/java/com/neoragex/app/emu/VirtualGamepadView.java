@@ -22,8 +22,8 @@ import java.util.Set;
  * Neo Geo touch controls.
  *
  * The left control is an eight-way virtual arcade stick. The right cluster
- * contains A, D and two temporary chord buttons (A+D and C+B). The chord
- * buttons are ready to become recorded-macro slots when combo playback lands.
+ * contains A and D plus two chord controls: AD and CB. The MAME combo plugin
+ * recognizes those chords as the two saved-combo macro slots during gameplay.
  */
 public final class VirtualGamepadView extends View {
     private static final int KEY_UP = KeyEvent.KEYCODE_DPAD_UP;
@@ -131,8 +131,8 @@ public final class VirtualGamepadView extends View {
         float middleY = getHeight() * 0.62f;
         float sideOffset = radius * 1.58f;
 
-        // The upper and lower buttons are temporary simultaneous-input
-        // chords. They will be connected to named combo slots later.
+        // AD and CB are displayed as chord controls. The combo plugin watches
+        // their simultaneous key states and launches the assigned macro slots.
         drawActionButton(canvas, centerX, getHeight() * 0.45f, radius,
                 "AD", isChordPressed(KEY_A, KEY_D));
         drawActionButton(canvas, centerX - sideOffset, middleY, radius,
