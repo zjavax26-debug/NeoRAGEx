@@ -57,21 +57,22 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Verify internal playback moves the in-game character on the Android device.
 - [x] Connect AD/CB touch buttons to saved per-game macro slots, with LEFT/RIGHT assignment in the MAME combo menu.
 - [x] Verify direct AD/CB slot triggering on the Android device.
-- [ ] Test repeatability across repeated runs and supported game variants.
+- [ ] Test repeatability across longer recordings, repeated runs and supported game variants.
 
-## Phase 4 — External macro overlay
-- [x] Add an explicitly user-enabled Accessibility service that reads only foreground package names and does not inspect window content.
-- [x] Add per-app, per-orientation touch-layout calibration with a guided draggable marker for each recorded control.
-- [x] Add a floating AD/CB/STOP macro panel for calibrated target apps.
-- [x] Add a chunked gesture scheduler that replays button holds using normalized calibration coordinates and recorded frame durations.
-- [ ] Verify calibration and touch replay on a second Android emulator app.
-- [ ] Verify manual-touch cancellation and orientation-specific profile reuse.
-- [ ] Document tested target apps and timing limitations.
+## Phase 4 — External macro overlay (SAFETY PAUSED)
+- [x] Prototype per-app touch calibration and a floating AD/CB/STOP panel.
+- [x] Prototype timed touch replay using Android Accessibility gestures.
+- [x] Record the user's report of full-device restarts immediately after external AD playback on a TECNO handset (three attempts).
+- [x] Disable the Accessibility service and gesture-dispatch capability in the current Release build.
+- [ ] Investigate the cause of the device restart before re-enabling any external touch injection.
+- [ ] Redesign external replay with strict concurrency limits and an isolated test harness.
+- [ ] Validate on a separate test target/device before any TECNO test.
+- [ ] Verify manual-touch cancellation and orientation-specific profile reuse after the safety gate passes.
 
 ## Phase 5 — Classic NeoRAGEx ROM support
-- [ ] Collect representative, legally usable ROM-layout test cases.
-- [ ] Document differences between classic NeoRAGEx packaging and MAME sets.
-- [ ] Implement a separate format adapter.
+- [ ] Collect representative, legally usable classic NeoRAGEx ROM/archive examples.
+- [ ] Document differences between classic NeoRAGEx packaging and MAME ROM sets.
+- [ ] Implement a separate format adapter without changing the existing MAME ZIP import path.
 - [ ] Test original games, known hacks and bootlegs individually.
 
 ## Release signing and delivery
