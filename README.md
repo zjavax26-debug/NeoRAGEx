@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** The integrated ARM64 MAME runtime has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The touch controller and MENU/GAME navigation are working. The MAME Lua combo recorder saves frame-based recordings without errors, the Android Combo Library displays them, and internal combo playback has been confirmed to move the in-game character. AD and CB touch controls are now wired to per-game macro slots; direct slot triggering and cancellation still need device validation.
+> **Status:** The integrated ARM64 MAME runtime has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The touch controller and MENU/GAME navigation are working. The MAME Lua combo recorder saves frame-based recordings without errors, the Android Combo Library displays them, and internal combo playback has been confirmed to move the in-game character. AD and CB touch controls can launch per-game macro slots on the device. The Android library now supports rename, JSON import/export, details and deletion.
 
 ## Project goals
 
@@ -23,8 +23,8 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 | Android app | ROM ZIP import and library, BIOS recognition, game selection, settings, virtual gamepad, in-game MAME menu access and combo browser |
 | Neo Geo runtime | MAME-derived Neo Geo emulation, video, audio and controls |
 | Combo recorder | Capture the effective Neo Geo input state on each emulated frame |
-| Combo library | Store, name, inspect and delete recorded sequences |
-| Internal player | Replay a sequence at the emulation frame boundary; menu playback confirmed on Android, direct AD/CB macro slots implemented and awaiting device test |
+| Combo library | Store, rename, inspect, import, export and delete recorded sequences |
+| Internal player | Replay a sequence at the emulation frame boundary; in-game playback and AD/CB macro slots confirmed on Android |
 | External macro overlay | Map recorded controls to touch locations in another app |
 
 The internal recorder and player use a device-independent format. The external overlay will translate that same sequence into timed Android gestures; it will not be frame-perfect because another app controls its own emulation clock.
@@ -87,7 +87,7 @@ The current library imports MAME-style ZIP archives using the game short name as
 - The MAME source is fetched as a pinned upstream source revision during the native build rather than copied wholesale into this repository.
 - MAME 0.289's root `plugins/boot.lua` bootstrap is bundled at the `pluginspath` root. It starts the enabled `neoragexcombo` plugin, and MAME's JSON library is bundled for combo-file saving.
 - The combo recorder samples logical controls on completed machine frames and saves `.ngcombo.json` files under the app-private `neoragex-combos` folder.
-- The Android Combo Library reads the same folder and refreshes when returning from gameplay. It currently shows sequence metadata and details and supports deletion; rename, import/export and playback remain future work.
+- The Android Combo Library reads the same folder and refreshes when returning from gameplay. It shows sequence metadata and details and supports rename, delete, and portable `.ngcombo.json` import/export. Renaming preserves the internal file ID so existing AD/CB slot references remain valid.
 - The touch controller uses MAME's default Player 1 keyboard bindings. Its left virtual arcade stick sends eight-way directional input. The right cluster contains individual A/D controls and temporary AD/CB chord buttons. The **MENU/GAME** button toggles MAME's UI menu; in menu mode, OK/BACK send short debounced key pulses.
 - Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
 - The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input.
