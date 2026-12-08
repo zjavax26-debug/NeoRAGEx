@@ -79,8 +79,8 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Configure Gradle's non-debug release variant to use the permanent keystore.
 - [x] Replace debug APK workflows with one integrated signed ARM64 release APK workflow.
 - [x] Keep the keystore and passwords outside the repository and load them from GitHub Actions secrets.
-- [ ] Add the four signing secrets to the repository and complete the first signed release build.
-- [ ] Export/restore the app's private ROM, BIOS, configuration and combo data before migrating from the old debug-signed install to the release-signed install.
+- [x] Add the four signing secrets to the repository and complete the first signed release build.
+- [x] Complete the one-time migration from the debug-signed installation to the permanent signed release; the user chose to recreate combos after installation.
 
 ## Release principles
 - Prefer compatibility with Android 8.0+ and low memory use.
