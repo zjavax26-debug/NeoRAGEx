@@ -521,6 +521,10 @@ function exports.startplugin()
         end
     end
 
+    -- Forward declaration: playback startup applies frame-zero input before
+    -- the frame callback, so this function must be in lexical scope here.
+    local apply_playback_event
+
     local function start_playback(combo)
         if recording then
             manager.machine:popmessage("NeoRAGEx: save or discard the recording before playback.")
@@ -577,7 +581,7 @@ function exports.startplugin()
         return false
     end
 
-    local function apply_playback_event(event)
+    apply_playback_event = function(event)
         local desired = {}
         for _, button in ipairs(event.buttons) do
             desired[button] = true
