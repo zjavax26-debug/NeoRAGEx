@@ -39,9 +39,9 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Change menu OK/BACK to short debounced key pulses to prevent repeated selections while touching.
 - [x] Fix screen lookup to iterate MAME's screen device enumerator with `pairs()` instead of raw `next()`.
 - [x] Surface the actual Start Recording exception in an on-screen diagnostic.
-- [ ] Verify Start Recording starts a session and changes the menu to Stop and Save Recording.
+- [x] Verify Start Recording starts a session and changes the menu to Stop and Save Recording.
 - [ ] Confirm **Plugin Options** appears in the MAME main menu and contains **NeoRAGEx Combo Recorder**.
-- [ ] Open the recorder menu from the touch interface and verify Start/Stop/Save works.
+- [x] Open the recorder menu from the touch interface and verify Start/Stop/Save works.
 - [x] Expose the MAME plugin's `.ngcombo.json` files from the shared app-private folder in the Android combo browser.
 - [x] Add a Combo Library screen showing saved sequence metadata, details and delete confirmation; refresh it when returning from gameplay.
 - [x] Define the versioned combo file format and JSON codec.
@@ -54,7 +54,8 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Restore regular input-field behaviour when playback ends or is cancelled.
 - [x] Detect manual host input through the configured player input sequences and stop playback.
 - [ ] Verify playback timing and manual-input cancellation on the Android device.
-- [ ] Connect AD/CB touch buttons to saved macro slots.
+- [x] Connect AD/CB touch buttons to saved per-game macro slots, with LEFT/RIGHT assignment in the MAME combo menu.
+- [ ] Verify direct AD/CB slot triggering and cancellation on the Android device.
 - [ ] Test repeatability across repeated runs and supported game variants.
 
 ## Phase 4 — External macro overlay
