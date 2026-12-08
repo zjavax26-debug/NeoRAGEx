@@ -1,0 +1,208 @@
+name: Android signed release APK with MAME runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "docs/**"
+      - "README.md"
+      - ".github/workflows/android-release.yml"
+  workflow_run:
+    workflows: ["Build MAME Neo Geo runtime (ARM64)"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  release:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out current application source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check release signing secrets
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "$ANDROID_KEYSTORE_BASE64" ]] || missing+=("ANDROID_KEYSTORE_BASE64")
+          [[ -n "$ANDROID_KEYSTORE_PASSWORD" ]] || missing+=("ANDROID_KEYSTORE_PASSWORD")
+          [[ -n "$ANDROID_KEY_ALIAS" ]] || missing+=("ANDROID_KEY_ALIAS")
+          [[ -n "$ANDROID_KEY_PASSWORD" ]] || missing+=("ANDROID_KEY_PASSWORD")
+
+          if (( ${#missing[@]} > 0 )); then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signed release skipped. Add these repository Actions secrets: ${missing[*]}"
+            exit 0
+          fi
+
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Find a successful native runtime build
+        id: native
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_run" ]]; then
+            run_id="${{ github.event.workflow_run.id }}"
+            status="completed"
+            conclusion="${{ github.event.workflow_run.conclusion }}"
+          else
+            # Query this workflow directly rather than the repository's
+            # general Actions history, which may contain over 100 runs.
+            response="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/mame-android-arm64.yml/runs?branch=main&per_page=100")"
+            run_id="$(jq -r '[.workflow_runs[] | select(.head_branch == "main" and .status == "completed" and .conclusion == "success")] | sort_by(.created_at) | last | .id // empty' <<< "$response")"
+            if [[ -n "$run_id" ]]; then
+              status="completed"
+              conclusion="success"
+            else
+              status=""
+              conclusion=""
+            fi
+          fi
+
+          if [[ -z "$run_id" || "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No completed successful MAME runtime artifact is available yet."
+            exit 0
+          fi
+
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "Using MAME runtime workflow run $run_id."
+
+      - name: Download native runtime libraries
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: NeoRAGEx-MAME-0.289-ARM64-native
+          path: .native-artifact
+          run-id: ${{ steps.native.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Verify native runtime ABI and SDL entry point
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        run: |
+          set -euo pipefail
+          source_dir=".native-artifact/arm64-v8a"
+          readelf -h "$source_dir/libmain.so" | grep -q "Machine:.*AArch64"
+          readelf --dyn-syms --wide "$source_dir/libmain.so" |
+            awk '$8 == "SDL_main" && $7 != "UND" && $6 == "DEFAULT" { found = 1 }
+                 END { exit !found }'
+          echo "ARM64 libmain.so exports the SDL_main entry point."
+
+      - name: Package ARM64 runtime libraries
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir=".native-artifact/arm64-v8a"
+          destination="app/src/main/jniLibs/arm64-v8a"
+
+          for library in libmain.so libSDL2.so libc++_shared.so; do
+            test -s "$source_dir/$library"
+          done
+
+          mkdir -p "$destination"
+          cp "$source_dir"/*.so "$destination/"
+
+      - name: Set up JDK
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile SDK
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Restore release keystore
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          keystore_path="$RUNNER_TEMP/neoragex-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
+          chmod 600 "$keystore_path"
+          test -s "$keystore_path"
+          keytool -list -keystore "$keystore_path" \
+            -storetype JKS \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "ANDROID_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+          echo "Release keystore restored and alias verified."
+
+      - name: Build signed release APK only
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/neoragex-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: gradle --no-daemon clean assembleRelease
+
+      - name: Verify release APK signature
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/neoragex-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          echo "Verified signed release APK: $apk"
+
+      - name: Upload the single signed release APK
+        if: steps.signing.outputs.ready == 'true' && steps.native.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NeoRAGEx-Release-ARM64
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 90
