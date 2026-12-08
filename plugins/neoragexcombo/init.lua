@@ -550,12 +550,16 @@ function exports.startplugin()
         playback = {
             combo = combo,
             input_map = input_map,
-            event_index = 1,
-            frame_index = 0,
+            event_index = 2,
+            -- The menu callback runs between emulated frames. Apply the
+            -- frame-zero state immediately so the next game frame receives it.
+            frame_index = 1,
             grace_frames = PLAYBACK_START_GRACE_FRAMES,
             active_buttons = {}
         }
 
+        capture_error = nil
+        apply_playback_event(combo.events[1])
         manager.machine:popmessage(
             string.format("NeoRAGEx: playing %s (%d frames). Touch a game control to cancel.",
                 combo.name, combo.durationFrames))
