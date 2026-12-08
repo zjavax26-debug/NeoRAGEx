@@ -12,19 +12,26 @@ import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import android.text.InputType;
+
+import com.neoragex.app.combo.ComboJsonCodec;
 import com.neoragex.app.combo.ComboLibrary;
 import com.neoragex.app.combo.ComboSequence;
 import com.neoragex.app.emu.MameActivity;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
@@ -34,6 +41,9 @@ import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_IMPORT_ROM = 1001;
+    private static final int REQUEST_IMPORT_COMBO = 1002;
+    private static final int REQUEST_EXPORT_COMBO = 1003;
+    private static final int MAX_COMBO_FILE_BYTES = 8 * 1024 * 1024;
 
     private final int backgroundColor = Color.rgb(17, 21, 29);
     private final int cardColor = Color.rgb(27, 33, 44);
@@ -47,6 +57,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout comboList;
     private TextView comboLibraryStatus;
+    private String pendingComboExportJson;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -107,6 +118,10 @@ public final class MainActivity extends Activity {
                 "While a game is running, open MAME's menu and choose NeoRAGEx Combo Recorder to record or save a button sequence.");
 
         addSectionTitle(content, "Combo Library");
+        Button importComboButton = createButton("Import Combo File", false);
+        importComboButton.setOnClickListener(view -> openComboPicker());
+        addButtonTo(content, importComboButton);
+
         Button refreshComboButton = createButton("Refresh Combo Library", false);
         refreshComboButton.setOnClickListener(view -> refreshComboLibrary());
         addButtonTo(content, refreshComboButton);
@@ -229,6 +244,36 @@ public final class MainActivity extends Activity {
     }
 
     private void showComboDetails(ComboLibrary.Entry entry) {
+        String[] actions = {
+                "View details",
+                "Rename",
+                "Export .ngcombo.json",
+                "Delete"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(entry.getSequence().getName())
+                .setItems(actions, (dialog, which) -> {
+                    switch (which) {
+                        case 0:
+                            showComboMetadata(entry);
+                            break;
+                        case 1:
+                            showRenameComboDialog(entry);
+                            break;
+                        case 2:
+                            beginComboExport(entry);
+                            break;
+                        case 3:
+                            confirmDeleteCombo(entry);
+                            break;
+                        default:
+                            break;
+                    }
+                })
+                .show();
+    }
+
+    private void showComboMetadata(ComboLibrary.Entry entry) {
         ComboSequence sequence = entry.getSequence();
         double durationSeconds =
                 sequence.getDurationFrames() / sequence.getFrameRateHz();
@@ -243,10 +288,203 @@ public final class MainActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle(sequence.getName())
                 .setMessage(details)
-                .setPositiveButton("Delete", (dialog, which) ->
-                        confirmDeleteCombo(entry))
-                .setNegativeButton("Close", null)
+                .setPositiveButton("Close", null)
                 .show();
+    }
+
+    private void showRenameComboDialog(ComboLibrary.Entry entry) {
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        nameInput.setText(entry.getSequence().getName());
+        nameInput.setSelection(nameInput.length());
+        nameInput.setHint("Combo name");
+
+        new AlertDialog.Builder(this)
+                .setTitle("Rename combo")
+                .setView(nameInput)
+                .setPositiveButton("Save", (dialog, which) ->
+                        renameCombo(entry, nameInput.getText().toString()))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void renameCombo(ComboLibrary.Entry entry, String newName) {
+        final String trimmedName = newName == null ? "" : newName.trim();
+        if (trimmedName.isEmpty() || trimmedName.length() > 64) {
+            Toast.makeText(this, "Name must contain 1–64 characters.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Thread worker = new Thread(() -> {
+            String error = null;
+            try {
+                ComboLibrary library = new ComboLibrary(getApplicationContext());
+                library.rename(entry.getId(), trimmedName);
+            } catch (Exception exception) {
+                error = exception.getMessage();
+                if (error == null || error.trim().isEmpty()) {
+                    error = exception.getClass().getSimpleName();
+                }
+            }
+
+            final String renameError = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (renameError == null) {
+                    Toast.makeText(this, "Combo renamed.", Toast.LENGTH_SHORT).show();
+                    refreshComboLibrary();
+                } else {
+                    Toast.makeText(this, "Could not rename combo: " + renameError,
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "NeoRAGEx-combo-rename");
+        worker.start();
+    }
+
+    private void beginComboExport(ComboLibrary.Entry entry) {
+        try {
+            pendingComboExportJson = ComboJsonCodec.encode(entry.getSequence());
+            String safeName = entry.getSequence().getName()
+                    .replaceAll("[^A-Za-z0-9_-]+", "_")
+                    .replaceAll("^_+|_+$", "");
+            if (safeName.length() > 64) {
+                safeName = safeName.substring(0, 64);
+            }
+            if (safeName.isEmpty()) {
+                safeName = "combo";
+            }
+            String fileName = entry.getSequence().getGameId() + "_" + safeName
+                    + ".ngcombo.json";
+
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, fileName);
+            startActivityForResult(intent, REQUEST_EXPORT_COMBO);
+        } catch (Exception exception) {
+            pendingComboExportJson = null;
+            Toast.makeText(this, "Could not prepare combo export: "
+                    + exception.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openComboPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                "application/json",
+                "application/octet-stream",
+                "text/plain"
+        });
+        startActivityForResult(intent, REQUEST_IMPORT_COMBO);
+    }
+
+    private void importComboFile(Uri uri) {
+        comboLibraryStatus.setText("Importing combo…");
+        Thread worker = new Thread(() -> {
+            String error = null;
+            String importedName = null;
+            try (InputStream input = getContentResolver().openInputStream(uri);
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                if (input == null) {
+                    throw new IOException("The selected file could not be opened.");
+                }
+
+                byte[] buffer = new byte[8192];
+                int count;
+                int total = 0;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > MAX_COMBO_FILE_BYTES) {
+                        throw new IOException("Combo file exceeds the 8 MB import limit.");
+                    }
+                    output.write(buffer, 0, count);
+                }
+                if (total == 0) {
+                    throw new IOException("The selected combo file is empty.");
+                }
+
+                String json = new String(output.toByteArray(), StandardCharsets.UTF_8);
+                ComboSequence sequence = ComboJsonCodec.decode(json);
+                if (sequence.getEvents().isEmpty()) {
+                    throw new IOException("The combo does not contain any input events.");
+                }
+
+                ComboLibrary library = new ComboLibrary(getApplicationContext());
+                library.save(sequence);
+                importedName = sequence.getName();
+            } catch (Exception exception) {
+                error = exception.getMessage();
+                if (error == null || error.trim().isEmpty()) {
+                    error = exception.getClass().getSimpleName();
+                }
+            }
+
+            final String importError = error;
+            final String name = importedName;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (importError == null) {
+                    Toast.makeText(this, "Imported combo: " + name,
+                            Toast.LENGTH_LONG).show();
+                    refreshComboLibrary();
+                } else {
+                    comboLibraryStatus.setText("Combo import failed.");
+                    Toast.makeText(this, "Could not import combo: " + importError,
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "NeoRAGEx-combo-import");
+        worker.start();
+    }
+
+    private void writeComboExport(Uri uri) {
+        final String json = pendingComboExportJson;
+        pendingComboExportJson = null;
+        if (json == null) {
+            Toast.makeText(this, "No combo export is pending.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Thread worker = new Thread(() -> {
+            String error = null;
+            try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+                if (output == null) {
+                    throw new IOException("The selected destination could not be opened.");
+                }
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+                output.flush();
+            } catch (Exception exception) {
+                error = exception.getMessage();
+                if (error == null || error.trim().isEmpty()) {
+                    error = exception.getClass().getSimpleName();
+                }
+            }
+
+            final String exportError = error;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (exportError == null) {
+                    Toast.makeText(this, "Combo exported successfully.",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Could not export combo: " + exportError,
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "NeoRAGEx-combo-export");
+        worker.start();
     }
 
     private void confirmDeleteCombo(ComboLibrary.Entry entry) {
@@ -373,6 +611,23 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_IMPORT_COMBO) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                importComboFile(data.getData());
+            }
+            return;
+        }
+
+        if (requestCode == REQUEST_EXPORT_COMBO) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                writeComboExport(data.getData());
+            } else {
+                pendingComboExportJson = null;
+            }
+            return;
+        }
+
         if (requestCode != REQUEST_IMPORT_ROM || resultCode != RESULT_OK
                 || data == null || data.getData() == null) {
             return;
