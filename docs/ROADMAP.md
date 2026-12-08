@@ -66,6 +66,14 @@ The order is intentionally conservative: prove the native emulator path before i
 - [ ] Implement a separate format adapter.
 - [ ] Test original games, known hacks and bootlegs individually.
 
+## Release signing and delivery
+- [x] Generate a permanent RSA release keystore for NeoRAGEx.
+- [x] Configure Gradle's non-debug release variant to use the permanent keystore.
+- [x] Replace debug APK workflows with one integrated signed ARM64 release APK workflow.
+- [x] Keep the keystore and passwords outside the repository and load them from GitHub Actions secrets.
+- [ ] Add the four signing secrets to the repository and complete the first signed release build.
+- [ ] Export/restore the app's private ROM, BIOS, configuration and combo data before migrating from the old debug-signed install to the release-signed install.
+
 ## Release principles
 - Prefer compatibility with Android 8.0+ and low memory use.
 - Keep optional features out of the base runtime until needed.
