@@ -551,9 +551,9 @@ function exports.startplugin()
             combo = combo,
             input_map = input_map,
             event_index = 2,
-            -- The menu callback runs between emulated frames. Apply the
-            -- frame-zero state immediately so the next game frame receives it.
-            frame_index = 1,
+            -- The menu callback runs between emulated frames. Apply frame zero
+            -- now; count only frames that have actually completed afterwards.
+            frames_completed = 0,
             grace_frames = PLAYBACK_START_GRACE_FRAMES,
             active_buttons = {}
         }
@@ -611,15 +611,17 @@ function exports.startplugin()
         end
 
         local sequence = playback.combo
-        while playback.event_index <= #sequence.events
-                and sequence.events[playback.event_index].frame <= playback.frame_index do
-            apply_playback_event(sequence.events[playback.event_index])
-            playback.event_index = playback.event_index + 1
+        playback.frames_completed = playback.frames_completed + 1
+        if playback.frames_completed >= sequence.durationFrames then
+            stop_playback("completed")
+            return
         end
 
-        playback.frame_index = playback.frame_index + 1
-        if playback.frame_index >= sequence.durationFrames then
-            stop_playback("completed")
+        -- The next frame's offset equals the number of frames just completed.
+        while playback.event_index <= #sequence.events
+                and sequence.events[playback.event_index].frame <= playback.frames_completed do
+            apply_playback_event(sequence.events[playback.event_index])
+            playback.event_index = playback.event_index + 1
         end
     end
 
