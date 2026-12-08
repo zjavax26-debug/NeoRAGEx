@@ -58,6 +58,32 @@ public final class ComboLibrary {
         }
     }
 
+    /**
+     * Rename a sequence without changing its file ID. MAME macro-slot assignments
+     * refer to the file name, so preserving the ID keeps those assignments valid.
+     */
+    public void rename(String id, String newName) throws IOException, JSONException {
+        ComboSequence original = load(id);
+        ComboSequence renamed = new ComboSequence(
+                newName,
+                original.getGameId(),
+                original.getPlayer(),
+                original.getFrameRateHz(),
+                original.getDurationFrames(),
+                original.getEvents());
+
+        AtomicFile file = new AtomicFile(fileFor(id));
+        FileOutputStream output = file.startWrite();
+        try {
+            byte[] data = ComboJsonCodec.encode(renamed).getBytes(StandardCharsets.UTF_8);
+            output.write(data);
+            file.finishWrite(output);
+        } catch (IOException | JSONException | RuntimeException exception) {
+            file.failWrite(output);
+            throw exception;
+        }
+    }
+
     public ComboSequence load(String id) throws IOException, JSONException {
         AtomicFile file = new AtomicFile(fileFor(id));
         try (FileInputStream input = file.openRead();
