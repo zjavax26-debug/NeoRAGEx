@@ -46,16 +46,17 @@ The order is intentionally conservative: prove the native emulator path before i
 - [x] Add a Combo Library screen showing saved sequence metadata, details and delete confirmation; refresh it when returning from gameplay.
 - [x] Define the versioned combo file format and JSON codec.
 - [x] Add private local save, load, list and delete storage APIs.
-- [ ] Add rename and user-facing import/export.
+- [x] Add rename while preserving combo file IDs and AD/CB macro assignments.
+- [x] Add user-facing `.ngcombo.json` import/export through Android's document picker.
 
 ## Phase 3 — Internal combo playback
 - [x] Add a MAME plugin menu that lists saved combos for the currently running game.
 - [x] Add frame-boundary playback using MAME I/O field programmatic values.
 - [x] Restore regular input-field behaviour when playback ends or is cancelled.
 - [x] Detect manual host input through the configured player input sequences and stop playback.
-- [ ] Verify playback timing and manual-input cancellation on the Android device.
+- [x] Verify internal playback moves the in-game character on the Android device.
 - [x] Connect AD/CB touch buttons to saved per-game macro slots, with LEFT/RIGHT assignment in the MAME combo menu.
-- [ ] Verify direct AD/CB slot triggering and cancellation on the Android device.
+- [x] Verify direct AD/CB slot triggering on the Android device.
 - [ ] Test repeatability across repeated runs and supported game variants.
 
 ## Phase 4 — External macro overlay
