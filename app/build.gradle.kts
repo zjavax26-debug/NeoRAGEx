@@ -1,4 +1,5 @@
 import org.gradle.api.GradleException
+import java.io.File
 
 plugins {
     id("com.android.application")
@@ -22,7 +23,7 @@ if (releaseBuildRequested) {
                 missing.joinToString()
         )
     }
-    if (!java.io.File(releaseSigning.getValue("ANDROID_KEYSTORE_PATH")).isFile) {
+    if (!File(releaseSigning.getValue("ANDROID_KEYSTORE_PATH")).isFile) {
         throw GradleException("The configured Android release keystore file does not exist.")
     }
 }
