@@ -8,7 +8,7 @@
 
 local exports = {
     name = "neoragexcombo",
-    version = "0.5.1",
+    version = "0.6.0",
     description = "Record and play Neo Geo button sequences by emulated frame",
     license = "BSD-3-Clause",
     author = { name = "NeoRAGEx contributors" }
@@ -41,6 +41,10 @@ function exports.startplugin()
     local refresh_saved_combos
     local playback
     local current_game_id = "neogeo"
+    local macro_slot_assignments = {}
+    local macro_slots = { AD = nil, CB = nil }
+    local macro_trigger_inputs = {}
+    local macro_hotkey_latch = { AD = false, CB = false }
     local MAX_SAVED_COMBOS = 50
     local PLAYBACK_START_GRACE_FRAMES = 3
 
@@ -470,6 +474,158 @@ function exports.startplugin()
         }
     end
 
+    local function resolve_macro_slots()
+        macro_slots = { AD = nil, CB = nil }
+        local assigned = macro_slot_assignments[current_game_id]
+        if type(assigned) ~= "table" then
+            return
+        end
+
+        for _, combo in ipairs(saved_combos) do
+            if combo.file == assigned.AD then
+                macro_slots.AD = combo
+            end
+            if combo.file == assigned.CB then
+                macro_slots.CB = combo
+            end
+        end
+    end
+
+    local function macro_slots_file_path()
+        return combo_directory() .. "/macro-slots.json"
+    end
+
+    local function load_macro_slot_assignments()
+        macro_slot_assignments = {}
+        local file = io.open(macro_slots_file_path(), "r")
+        if not file then
+            return
+        end
+
+        local raw = file:read("*a")
+        file:close()
+        if not raw or raw == "" then
+            return
+        end
+
+        local json = require("json")
+        local ok, document, _, decode_error = pcall(json.decode, raw)
+        if not ok or type(document) ~= "table"
+                or document.format ~= "neoragex.combo.macros"
+                or document.schemaVersion ~= 1
+                or type(document.games) ~= "table" then
+            emu.print_error("[NeoRAGEx Combo Player] Invalid macro slot file: "
+                .. tostring(decode_error or document))
+            return
+        end
+
+        for game_id, slots in pairs(document.games) do
+            if type(game_id) == "string"
+                    and game_id:match("^[a-z0-9][a-z0-9_-]*$")
+                    and type(slots) == "table" then
+                local valid_slots = {}
+                for _, slot in ipairs({ "AD", "CB" }) do
+                    local filename = slots[slot]
+                    if type(filename) == "string"
+                            and filename:match("^[%w_-]+%.ngcombo%.json$") then
+                        valid_slots[slot] = filename
+                    end
+                end
+                macro_slot_assignments[game_id] = valid_slots
+            end
+        end
+    end
+
+    local function save_macro_slot_assignments()
+        local directory = combo_directory()
+        if not ensure_directory(directory) then
+            return false, "cannot create combo directory"
+        end
+
+        local document = {
+            format = "neoragex.combo.macros",
+            schemaVersion = 1,
+            games = macro_slot_assignments
+        }
+        local json = require("json")
+        local path = macro_slots_file_path()
+        local temporary_path = path .. ".tmp"
+        local file, open_error = io.open(temporary_path, "w")
+        if not file then
+            return false, tostring(open_error)
+        end
+
+        local ok, write_error = pcall(function()
+            file:write(json.stringify(document, { indent = true }))
+            file:close()
+        end)
+        if not ok then
+            pcall(function() file:close() end)
+            os.remove(temporary_path)
+            return false, tostring(write_error)
+        end
+
+        local renamed, rename_error = os.rename(temporary_path, path)
+        if not renamed then
+            os.remove(temporary_path)
+            return false, tostring(rename_error)
+        end
+        return true
+    end
+
+    local function assign_macro_slot(slot, combo)
+        if slot ~= "AD" and slot ~= "CB" then
+            return false, "invalid macro slot"
+        end
+        if not combo or type(combo.file) ~= "string" then
+            return false, "invalid combo selection"
+        end
+
+        local game_slots = macro_slot_assignments[current_game_id] or {}
+        macro_slot_assignments[current_game_id] = game_slots
+        local previous = game_slots[slot]
+        game_slots[slot] = combo.file
+
+        local ok, err = save_macro_slot_assignments()
+        if not ok then
+            game_slots[slot] = previous
+            return false, err
+        end
+
+        resolve_macro_slots()
+        manager.machine:popmessage(
+            "NeoRAGEx: assigned " .. combo.name .. " to macro " .. slot .. ".")
+        return true
+    end
+
+    local function clear_macro_slot(slot)
+        local game_slots = macro_slot_assignments[current_game_id]
+        if type(game_slots) == "table" then
+            game_slots[slot] = nil
+        end
+
+        local ok, err = save_macro_slot_assignments()
+        if not ok then
+            return false, err
+        end
+
+        resolve_macro_slots()
+        manager.machine:popmessage("NeoRAGEx: macro " .. slot .. " cleared.")
+        return true
+    end
+
+    local function macro_slot_display_name(slot)
+        local combo = macro_slots[slot]
+        if combo then
+            return combo.name:sub(1, 38)
+        end
+        local assigned = macro_slot_assignments[current_game_id]
+        if type(assigned) == "table" and assigned[slot] then
+            return "Missing combo file"
+        end
+        return "Not assigned"
+    end
+
     refresh_saved_combos = function()
         saved_combos = {}
         local directory = combo_directory()
@@ -537,7 +693,7 @@ function exports.startplugin()
     -- the frame callback, so this function must be in lexical scope here.
     local apply_playback_event
 
-    local function start_playback(combo)
+    local function start_playback(combo, trigger_slot)
         if recording then
             manager.machine:popmessage("NeoRAGEx: save or discard the recording before playback.")
             return false
@@ -563,6 +719,15 @@ function exports.startplugin()
             end
         end
 
+        local ignore_until_release = {}
+        if trigger_slot == "AD" then
+            ignore_until_release.A = true
+            ignore_until_release.D = true
+        elseif trigger_slot == "CB" then
+            ignore_until_release.C = true
+            ignore_until_release.B = true
+        end
+
         playback = {
             combo = combo,
             input_map = input_map,
@@ -571,6 +736,7 @@ function exports.startplugin()
             -- now; count only frames that have actually completed afterwards.
             frames_completed = 0,
             grace_frames = PLAYBACK_START_GRACE_FRAMES,
+            ignore_until_release = ignore_until_release,
             active_buttons = {}
         }
 
@@ -584,10 +750,19 @@ function exports.startplugin()
 
     local function playback_has_manual_input()
         local input = manager.machine.input
-        for _, item in pairs(playback.input_map) do
+        for button, item in pairs(playback.input_map) do
             local sequence = item.input_sequence
-            if sequence and not sequence.empty and input:seq_pressed(sequence) then
-                return true
+            if sequence and not sequence.empty then
+                local pressed = input:seq_pressed(sequence)
+                if playback.ignore_until_release[button] then
+                    -- The A+D or C+B chord that launched a macro is allowed
+                    -- to remain down until the user's finger is lifted.
+                    if not pressed then
+                        playback.ignore_until_release[button] = nil
+                    end
+                elseif pressed then
+                    return true
+                end
             end
         end
         return false
@@ -612,6 +787,58 @@ function exports.startplugin()
                 playback.active_buttons[button] = true
             end
         end
+    end
+
+    local function macro_control_pressed(name)
+        for _, item in ipairs(macro_trigger_inputs) do
+            if item.name == name then
+                return ioport:type_pressed(item.input_type, item.player)
+            end
+        end
+        return false
+    end
+
+    local function handle_macro_hotkey(slot, down)
+        if not down then
+            macro_hotkey_latch[slot] = false
+            return
+        end
+        if macro_hotkey_latch[slot] then
+            return
+        end
+
+        -- Latch on the initial press so a held chord never restarts a combo.
+        macro_hotkey_latch[slot] = true
+        if recording or playback or manager.machine.paused then
+            return
+        end
+
+        local combo = macro_slots[slot]
+        if not combo then
+            manager.machine:popmessage(
+                "NeoRAGEx: macro " .. slot .. " is not assigned. Use LEFT/RIGHT on a saved combo in the recorder menu.")
+            return
+        end
+
+        local ok, err = pcall(start_playback, combo, slot)
+        if not ok then
+            stop_playback("error")
+            report_error("macro " .. slot .. " start", err)
+        end
+    end
+
+    local function process_macro_hotkeys()
+        if not ioport then
+            return
+        end
+
+        local a_down = macro_control_pressed("A")
+        local d_down = macro_control_pressed("D")
+        local c_down = macro_control_pressed("C")
+        local b_down = macro_control_pressed("B")
+
+        handle_macro_hotkey("AD", a_down and d_down and not (c_down and b_down))
+        handle_macro_hotkey("CB", c_down and b_down and not (a_down and d_down))
     end
 
     local function process_playback_frame()
@@ -656,7 +883,8 @@ function exports.startplugin()
         end
 
         local player_option = (recording or playback) and "off" or "lr"
-        local combo_option = (recording or playback) and "off" or ""
+        local combo_option = (recording or playback) and "off" or "lr"
+        local slot_option = (recording or playback) and "off" or ""
         local items = {
             { "NeoRAGEx Combo Recorder", "", "off" },
             { "---", "", "off" },
@@ -678,7 +906,10 @@ function exports.startplugin()
             { "Status", status, "off" },
             { "---", "", "off" },
             { "Saved Combos - " .. current_game_id, tostring(#saved_combos), "off" },
-            { "Refresh Saved Combos", "", combo_option }
+            { "Macro AD", macro_slot_display_name("AD"), slot_option },
+            { "Macro CB", macro_slot_display_name("CB"), slot_option },
+            { "Combo arrows: LEFT = AD / RIGHT = CB", "", "off" },
+            { "Refresh Saved Combos", "", slot_option }
         }
 
         if #saved_combos == 0 then
@@ -723,19 +954,44 @@ function exports.startplugin()
                 and (event == "left" or event == "right" or event == "select") then
             selected_player = (selected_player == 1) and 2 or 1
             return true
-        elseif index == 13 and event == "select" then
+        elseif index == 13 and event == "select" and not recording and not playback then
+            local ok, err = clear_macro_slot("AD")
+            if not ok then
+                manager.machine:popmessage("NeoRAGEx: could not clear AD macro: " .. tostring(err))
+            end
+            return true
+        elseif index == 14 and event == "select" and not recording and not playback then
+            local ok, err = clear_macro_slot("CB")
+            if not ok then
+                manager.machine:popmessage("NeoRAGEx: could not clear CB macro: " .. tostring(err))
+            end
+            return true
+        elseif index == 16 and event == "select" then
             refresh_saved_combos()
+            resolve_macro_slots()
             manager.machine:popmessage(
                 "NeoRAGEx: found " .. tostring(#saved_combos) .. " saved combo(s) for " .. current_game_id .. ".")
             return true
-        elseif index >= 14 and event == "select" and not recording and not playback then
-            local combo = saved_combos[index - 13]
-            if combo then
+        elseif index >= 17 and not recording and not playback then
+            local combo = saved_combos[index - 16]
+            if combo and event == "left" then
+                local ok, err = assign_macro_slot("AD", combo)
+                if not ok then
+                    manager.machine:popmessage("NeoRAGEx: could not assign AD macro: " .. tostring(err))
+                end
+            elseif combo and event == "right" then
+                local ok, err = assign_macro_slot("CB", combo)
+                if not ok then
+                    manager.machine:popmessage("NeoRAGEx: could not assign CB macro: " .. tostring(err))
+                end
+            elseif combo and event == "select" then
                 local ok, result = pcall(start_playback, combo)
                 if not ok then
                     stop_playback("error")
                     report_error("playback start", result)
                 end
+            else
+                return false
             end
             return true
         end
@@ -760,7 +1016,11 @@ function exports.startplugin()
         end
         reset_recording()
         playback = nil
+        macro_trigger_inputs = map_player_inputs(1)
+        macro_hotkey_latch = { AD = false, CB = false }
+        load_macro_slot_assignments()
         refresh_saved_combos()
+        resolve_macro_slots()
     end
 
     local function machine_stop()
@@ -787,6 +1047,11 @@ function exports.startplugin()
             if not ok then
                 stop_playback("error")
                 report_error("playback", err)
+            end
+        else
+            local ok, err = pcall(process_macro_hotkeys)
+            if not ok then
+                report_error("macro hotkey", err)
             end
         end
     end
