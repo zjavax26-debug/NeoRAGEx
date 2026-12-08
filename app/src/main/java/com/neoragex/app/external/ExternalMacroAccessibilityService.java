@@ -58,7 +58,7 @@ public final class ExternalMacroAccessibilityService extends AccessibilityServic
 
     private CalibrationSession calibration;
     private View calibrationPanel;
-    private View calibrationMarker;
+    private TextView calibrationMarker;
     private WindowManager.LayoutParams calibrationPanelParams;
     private WindowManager.LayoutParams calibrationMarkerParams;
     private TextView calibrationInstruction;
@@ -99,10 +99,19 @@ public final class ExternalMacroAccessibilityService extends AccessibilityServic
 
         String foreground = packageName.toString();
         if (getPackageName().equals(foreground)) {
-            activePackage = foreground;
-            removeMacroPanel();
-            if (calibration != null) {
-                cancelCalibration(false);
+            // Accessibility overlay windows are also owned by NeoRAGEx.
+            // Only treat an actual app Activity transition as returning to the
+            // app; ignore window-state events from our small overlay widgets.
+            CharSequence className = event.getClassName();
+            String classValue = className == null ? "" : className.toString();
+            if (classValue.endsWith("MainActivity")
+                    || classValue.endsWith("ExternalMacroActivity")
+                    || classValue.endsWith("MameActivity")) {
+                activePackage = foreground;
+                removeMacroPanel();
+                if (calibration != null) {
+                    cancelCalibration(false);
+                }
             }
             return;
         }
