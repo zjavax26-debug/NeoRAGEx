@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** The integrated ARM64 debug APK has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The original touch controls were also confirmed working. MAME's plugin bootstrap is bundled at the root of `pluginspath`, and the combo recorder is enabled by default. The controller now uses an arcade-style virtual joystick with A, D, AD and CB controls. AD sends A+D, while CB sends C+B; both are temporary chords until saved-macro playback is implemented. The in-game MAME menu still needs device verification.
+> **Status:** The integrated ARM64 MAME runtime has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The touch controller and MENU/GAME navigation are working. The MAME Lua combo recorder has successfully saved frame-based recordings, and the Android Combo Library displays saved sequences with details and delete confirmation. Internal combo playback is the next major feature.
 
 ## Project goals
 
@@ -20,18 +20,18 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 
 | Component | Responsibility |
 | --- | --- |
-| Android app | ROM ZIP import and library, BIOS recognition, game selection, settings, virtual gamepad, in-game MAME menu access and activity lifecycle |
+| Android app | ROM ZIP import and library, BIOS recognition, game selection, settings, virtual gamepad, in-game MAME menu access and combo browser |
 | Neo Geo runtime | MAME-derived Neo Geo emulation, video, audio and controls |
-| Combo recorder | Capture the effective Neo Geo input state on each emulated frame (MAME Lua prototype added) |
-| Combo library | Store, name, import and export recorded sequences |
+| Combo recorder | Capture the effective Neo Geo input state on each emulated frame |
+| Combo library | Store, name, inspect and delete recorded sequences |
 | Internal player | Replay a sequence at the emulation frame boundary |
 | External macro overlay | Map recorded controls to touch locations in another app |
 
-The internal recorder and player will use a device-independent format. The external overlay will translate that same sequence into timed Android gestures; it will not be frame-perfect because another app controls its own emulation clock.
+The internal recorder and player use a device-independent format. The external overlay will translate that same sequence into timed Android gestures; it will not be frame-perfect because another app controls its own emulation clock.
 
-## Build
+## Build and signed releases
 
-The Android app uses Java and the Android Gradle Plugin. The native MAME/SDL runtime is built separately and is not stored in the repository.
+The Android app uses Java and the Android Gradle Plugin. The native MAME/SDL runtime is built separately and is packaged into the final APK.
 
 Requirements:
 
@@ -39,20 +39,42 @@ Requirements:
 - Android SDK Platform 36
 - Android Gradle Plugin 9.5.0 / Gradle 9.6
 
-From the repository root, run:
+### GitHub Actions release pipeline
+
+The repository produces **one installable application artifact only**:
+
+- **`NeoRAGEx-Release-ARM64`** — integrated ARM64 release APK, signed with the permanent NeoRAGEx release keystore. The APK is built with the Gradle `release` variant and is not debuggable.
+
+The old shell-debug and integrated-debug APK workflows have been removed. The native MAME workflow may still publish an internal ARM64 shared-library artifact; that is a build dependency, not a second Android app.
+
+Before the first signed build, add these repository Actions secrets:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64 text of the permanent `NeoRAGEx-release.keystore` file |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | `neoragex-release` |
+| `ANDROID_KEY_PASSWORD` | Private-key password |
+
+The signing key is restored only in the GitHub Actions runner's temporary directory. It must never be committed to the repository. Keep an offline backup of the keystore and both passwords; losing them means future APKs cannot update installations signed with this key.
+
+After the secrets are saved, use **Actions → Android signed release APK with MAME runtime → Run workflow** to create the first signed APK. Later changes on `main` to app/build files automatically trigger the same release pipeline. A successful new MAME native-runtime build also triggers APK packaging.
+
+The workflow assigns a monotonically increasing Android `versionCode` from its GitHub Actions run number. The same application ID, package name and signing key are retained for subsequent updates.
+
+For a local signed release build, set the same four signing environment variables (with `ANDROID_KEYSTORE_PATH` pointing to the local JKS file) and run:
 
 ```sh
-gradle assembleDebug
+gradle --no-daemon clean assembleRelease
 ```
 
-The local debug APK is created at `app/build/outputs/apk/debug/app-debug.apk`. This command builds the Android shell; it does not fetch or package the MAME native libraries.
+The APK is created at `app/build/outputs/apk/release/app-release.apk`. A release build intentionally fails when its signing configuration is missing.
 
-GitHub Actions provides two distinct artifacts:
+### Native runtime
 
-- **`NeoRAGEx-shell-debug`** — Android interface and ROM library only. It does not contain the MAME runtime, and the app warns instead of trying to launch a game.
-- **`NeoRAGEx-debug-ARM64`** — the integrated debug APK, produced only after the ARM64 native build succeeds. It includes `libmain.so`, `libSDL2.so` and `libc++_shared.so`.
+The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated APK packages the stripped ARM64 runtime while preserving SDL's exported entry point.
 
-The native build uses MAME 0.289 and SDL2 2.26.3 for ARM64, with Android API 26 as the minimum. The integrated APK packages the stripped ARM64 runtime while preserving SDL's exported entry point. Several ROMs, video, audio and the complete touch-control set have been confirmed on one device.
+The native runtime workflow is `.github/workflows/mame-android-arm64.yml`; the signed APK workflow is `.github/workflows/android-release.yml`.
 
 ## ROMs and BIOS
 
@@ -63,14 +85,13 @@ The current library imports MAME-style ZIP archives using the game short name as
 ## Important implementation notes
 
 - The MAME source is fetched as a pinned upstream source revision during the native build rather than copied wholesale into this repository.
-- The exact MAME 0.289 `plugins/boot.lua` bootstrap is bundled at `app/src/main/assets/neoragex-plugins/boot.lua`. It scans plugin manifests and starts enabled plugins; `neoragexcombo` is enabled by default and is also explicitly named with `-plugin neoragexcombo`.
-- The combo recorder enumerates `manager.machine.screens` with `pairs()` as required by MAME's device-enumerator API; it must not use Lua's raw `next()` on that collection.
-- The first native target is a minimal ARM64 Neo Geo build. Additional ABIs will be considered after device testing.
-- The touch controller uses MAME's default Player 1 keyboard bindings. Its left virtual arcade stick sends eight-way directional input. The right cluster contains individual A/D controls and temporary AD/AB chord buttons. The **MENU/GAME** button holds Tab for the duration of the touch so the emulation loop can sample the key. In MAME menu mode, OK/BACK send short, debounced key pulses to prevent held Enter/Escape from repeating through multiple menu items. MAME is launched with `-ui_active` so UI controls are available over the emulated system. While menu mode is active, the Start and Coin positions become **OK** and **BACK** for menu navigation. The actual menu opening still needs device verification.
+- MAME 0.289's root `plugins/boot.lua` bootstrap is bundled at the `pluginspath` root. It starts the enabled `neoragexcombo` plugin, and MAME's JSON library is bundled for combo-file saving.
+- The combo recorder samples logical controls on completed machine frames and saves `.ngcombo.json` files under the app-private `neoragex-combos` folder.
+- The Android Combo Library reads the same folder and refreshes when returning from gameplay. It currently shows sequence metadata and details and supports deletion; rename, import/export and playback remain future work.
+- The touch controller uses MAME's default Player 1 keyboard bindings. Its left virtual arcade stick sends eight-way directional input. The right cluster contains individual A/D controls and temporary AD/CB chord buttons. The **MENU/GAME** button toggles MAME's UI menu; in menu mode, OK/BACK send short debounced key pulses.
 - Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
-- Combo recording uses MAME's documented frame-complete notifier and per-screen frame counter. Start/menu callback and per-frame input errors are caught, printed to the MAME log and surfaced in an on-screen diagnostic message instead of failing silently. Input mapping, file creation and timing still require real-gameplay validation.
-- The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input. MAME writes recordings into the same app-private `neoragex-combos` folder used by the Java combo library.
-- Internal combo playback is not implemented yet.
+- The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input.
+- The release keystore and passwords are signing credentials. They are never stored in the repository; only GitHub Actions secrets are used to sign release APKs.
 
 ## License
 
