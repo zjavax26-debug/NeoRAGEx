@@ -59,8 +59,9 @@ public final class ExternalMacroActivity extends Activity {
 
         TextView description = new TextView(this);
         description.setText(
-                "Replay saved NeoRAGEx combos as touch gestures over another Android emulator. "
-                + "Each target app needs its own touch-position calibration.");
+                "PAUSED FOR DEVICE SAFETY. External touch replay caused repeated phone restarts "
+                + "during TECNO testing. Keep the Accessibility service disabled. Internal "
+                + "NeoRAGEx combo recording and playback are unaffected.");
         description.setTextColor(secondary);
         description.setTextSize(14);
         description.setPadding(0, dp(8), 0, dp(18));
@@ -73,7 +74,7 @@ public final class ExternalMacroActivity extends Activity {
         serviceStatus.setPadding(0, 0, 0, dp(8));
         content.addView(serviceStatus);
 
-        Button settings = createButton("Open Accessibility Settings", false);
+        Button settings = createButton("Accessibility Settings (keep service off)", false);
         settings.setOnClickListener(view ->
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addButton(content, settings);
@@ -92,19 +93,21 @@ public final class ExternalMacroActivity extends Activity {
         comboStatus.setPadding(0, dp(8), 0, dp(12));
         content.addView(comboStatus);
 
-        Button calibrate = createButton("Calibrate Target App", true);
-        calibrate.setOnClickListener(view -> beginCalibration());
+        Button calibrate = createButton("Calibration temporarily unavailable", true);
+        calibrate.setEnabled(false);
+        calibrate.setAlpha(0.5f);
         addButton(content, calibrate);
 
-        Button showOverlay = createButton("Show Existing Overlay", false);
-        showOverlay.setOnClickListener(view -> showExistingOverlay());
+        Button showOverlay = createButton("External playback paused", false);
+        showOverlay.setEnabled(false);
+        showOverlay.setAlpha(0.5f);
         addButton(content, showOverlay);
 
         TextView note = new TextView(this);
         note.setText(
-                "After calibration starts, NeoRAGEx moves to the background. "
-                + "The calibration panel appears over the app that was open behind NeoRAGEx. "
-                + "Drag each marker onto the matching on-screen control, then press Next.");
+                "Please do not test AD/CB external replay again until a redesigned, "
+                + "device-validated gesture engine is available. Your internal MAME combo "
+                + "recorder, library and in-game AD/CB macros remain available.");
         note.setTextColor(secondary);
         note.setTextSize(12);
         note.setPadding(0, dp(12), 0, 0);
@@ -176,9 +179,9 @@ public final class ExternalMacroActivity extends Activity {
 
     private void updateServiceStatus() {
         boolean enabled = isAccessibilityServiceEnabled();
-        serviceStatus.setText(enabled
-                ? "Enabled. NeoRAGEx can display the external macro controls."
-                : "Not enabled. Android will ask you to enable it explicitly.");
+        serviceStatus.setText(
+                "External macro overlay is disabled in this build while the unexpected "
+                + "device restart is investigated. Do not enable the service.");
     }
 
     private boolean isAccessibilityServiceEnabled() {
@@ -201,6 +204,11 @@ public final class ExternalMacroActivity extends Activity {
     }
 
     private void beginCalibration() {
+        Toast.makeText(this,
+                "External macro calibration is paused for device safety.",
+                Toast.LENGTH_LONG).show();
+        return;
+        /*
         if (!isAccessibilityServiceEnabled()) {
             new AlertDialog.Builder(this)
                     .setTitle("Accessibility service required")
@@ -228,9 +236,15 @@ public final class ExternalMacroActivity extends Activity {
                 Toast.LENGTH_LONG).show();
         moveTaskToBack(true);
         finish();
+        */
     }
 
     private void showExistingOverlay() {
+        Toast.makeText(this,
+                "External macro playback is paused for device safety.",
+                Toast.LENGTH_LONG).show();
+        return;
+        /*
         if (!isAccessibilityServiceEnabled()) {
             Toast.makeText(this, "Enable the accessibility service first.",
                     Toast.LENGTH_LONG).show();
@@ -242,6 +256,7 @@ public final class ExternalMacroActivity extends Activity {
                 Toast.LENGTH_LONG).show();
         moveTaskToBack(true);
         finish();
+        */
     }
 
     private void addHeading(LinearLayout parent, String text) {

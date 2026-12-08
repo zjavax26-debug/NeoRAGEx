@@ -73,18 +73,13 @@ public final class ExternalMacroAccessibilityService extends AccessibilityServic
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        AccessibilityServiceInfo info = getServiceInfo();
-        if (info == null) {
-            info = new AccessibilityServiceInfo();
-        }
-        // Package-only foreground tracking. Do not request window-content access.
-        info.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
-        info.feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC;
-        info.notificationTimeout = 120;
-        info.packageNames = null;
-        info.flags = 0;
-        setServiceInfo(info);
+
+        // SAFETY PAUSE: external gesture injection caused repeated device
+        // restarts during real-device testing on a TECNO handset. Disable the
+        // overlay preference and immediately disable this Accessibility
+        // service. The internal MAME combo player is unaffected.
+        ExternalMacroProfileStore.setEnabled(this, false);
+        disableSelf();
     }
 
     @Override
@@ -604,6 +599,9 @@ public final class ExternalMacroAccessibilityService extends AccessibilityServic
     // ------------------------------------------------------------------
 
     private void startMacroPlayback(String slot) {
+        setMacroStatus("External playback is temporarily disabled for device-safety investigation.");
+        return;
+        /*
         if (playback != null) {
             setMacroStatus("A macro is already playing. Press STOP first.");
             return;
@@ -638,6 +636,7 @@ public final class ExternalMacroAccessibilityService extends AccessibilityServic
         } catch (Exception exception) {
             setMacroStatus("Could not play macro: " + exception.getMessage());
         }
+        */
     }
 
     private List<PressInterval> buildIntervals(
