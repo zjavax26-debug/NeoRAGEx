@@ -39,7 +39,7 @@ NeoRAGEx stores recordings as versioned JSON files using the `.ngcombo.json` ext
 
 ## Internal playback
 
-The first internal playback path is implemented in the MAME `neoragexcombo` plugin. Open **Plugin Options → NeoRAGEx Combo Recorder**, then select a saved combo listed for the currently running game.
+The first internal playback path is implemented in the MAME `neoragexcombo` plugin. Open **Plugin Options → NeoRAGEx Combo Recorder**, then select a saved combo listed for the currently running game. After selecting it, press the on-screen **GAME** button to dismiss the MAME menu and return to gameplay; MAME ignores emulated-game inputs while its menus are displayed. Playback advances on emulated frames after the menu is closed. Touch a game control while gameplay is running to cancel.
 
 Playback uses MAME's frame-complete callback and the emulated system's digital I/O fields. The plugin applies the frame-zero state before the next game frame, applies subsequent state changes at their recorded frame offsets, and clears programmatic field values when playback completes or is stopped. A manual host input matching one of the selected player's configured controls cancels playback so the touch controller or physical controller takes over again.
 
