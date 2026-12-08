@@ -8,7 +8,7 @@
 
 local exports = {
     name = "neoragexcombo",
-    version = "0.5.0",
+    version = "0.5.1",
     description = "Record and play Neo Geo button sequences by emulated frame",
     license = "BSD-3-Clause",
     author = { name = "NeoRAGEx contributors" }
@@ -36,6 +36,9 @@ function exports.startplugin()
     local current_phase = "idle"
 
     local saved_combos = {}
+    -- stop_recording() is defined before the directory scanner below; forward
+    -- declare it so the callback closes over this local, not a nil global.
+    local refresh_saved_combos
     local playback
     local current_game_id = "neogeo"
     local MAX_SAVED_COMBOS = 50
@@ -332,7 +335,16 @@ function exports.startplugin()
         capture_failed = false
         current_phase = "idle"
         clear_capture_data()
-        refresh_saved_combos()
+
+        -- Saving has already completed at this point. A list-refresh problem
+        -- must not turn a successful recording into a misleading capture error.
+        local refreshed, refresh_error = pcall(refresh_saved_combos)
+        if not refreshed then
+            emu.print_error("[NeoRAGEx Combo Recorder] saved combo list refresh failed: "
+                .. tostring(refresh_error))
+            manager.machine:popmessage(
+                "NeoRAGEx: recording saved, but combo list refresh failed. Use Refresh Saved Combos.")
+        end
     end
 
     local function process_frame()
@@ -458,7 +470,7 @@ function exports.startplugin()
         }
     end
 
-    local function refresh_saved_combos()
+    refresh_saved_combos = function()
         saved_combos = {}
         local directory = combo_directory()
         local attributes = lfs.attributes(directory)
@@ -565,7 +577,7 @@ function exports.startplugin()
         capture_error = nil
         apply_playback_event(combo.events[1])
         manager.machine:popmessage(
-            string.format("NeoRAGEx: playing %s (%d frames). Touch a game control to cancel.",
+            string.format("NeoRAGEx: selected %s (%d frames). Press GAME to close the MAME menu and start playback.",
                 combo.name, combo.durationFrames))
         return true
     end
@@ -635,6 +647,8 @@ function exports.startplugin()
             status = "Error: " .. capture_error:sub(1, 84)
         elseif recording then
             status = capture_failed and "Capture failed - stop or discard" or "Recording"
+        elseif playback and manager.ui.menu_active then
+            status = "Close MAME menu with GAME to play"
         elseif playback then
             status = "Playing " .. playback.combo.name:sub(1, 42)
         else
