@@ -52,14 +52,26 @@ The MAME plugin can assign two saved combos for direct activation during gamepla
 - During gameplay, tap the on-screen **AD** or **CB** chord button to launch its assigned combo. AD is recognized as Player 1 A+D held together; CB is Player 1 C+B held together.
 - The chord that launches a macro is ignored by manual-input cancellation until those buttons are released. Other manual controller input can still cancel playback.
 
-These direct touch triggers are implemented in plugin version 0.6.0 and require validation on the Android device.
+These direct touch triggers are implemented in plugin version 0.6.0 and have been confirmed working on the Android device.
 
 Playback uses MAME's frame-complete callback and the emulated system's digital I/O fields. The plugin applies the frame-zero state before the next game frame, applies subsequent state changes at their recorded frame offsets, and clears programmatic field values when playback completes or is stopped. A manual host input matching one of the selected player's configured controls cancels playback so the touch controller or physical controller takes over again.
 
-Only combos matching the current MAME game short name are listed. The first implementation selects a combo from the MAME plugin menu; connecting the controller's AD/CB buttons to macro slots is still pending. Frame timing, cancellation and repeated playback still require validation on the Android device.
+Only combos matching the current MAME game short name are listed in the MAME plugin menu. Direct AD/CB macro triggers are available during gameplay. Device testing has confirmed that a saved combo can be played and moves the in-game character; extended repeatability tests across games and long sequences remain useful.
 
 ## Playback destinations
 
 **Inside NeoRAGEx:** the intended path is to inject input events at emulation frame boundaries. This is the timing-accurate path.
 
 **External Android apps:** the overlay converts frame intervals into timed touch gestures using a per-app control-layout profile. This is a best-effort time-based replay, not frame-synchronous TAS playback. The overlay must release active gestures on completion or cancellation. Universal detection of manual touches in arbitrary third-party apps still needs device-level validation.
+
+
+## Android Combo Library management
+
+The Android Combo Library supports:
+- Viewing sequence metadata.
+- Renaming a sequence without changing its internal file ID. This preserves references held by MAME's per-game AD/CB macro assignments.
+- Importing a valid version-1 `.ngcombo.json` file as a new library item.
+- Exporting a saved sequence as a portable `.ngcombo.json` file.
+- Deleting a sequence after confirmation.
+
+Imports are limited to 8 MB and are validated by the same versioned JSON codec used by the library. Export and import use Android's document picker; no broad storage permission is required.
