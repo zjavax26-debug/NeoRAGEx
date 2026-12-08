@@ -742,9 +742,14 @@ function exports.startplugin()
 
         capture_error = nil
         apply_playback_event(combo.events[1])
-        manager.machine:popmessage(
-            string.format("NeoRAGEx: selected %s (%d frames). Press GAME to close the MAME menu and start playback.",
-                combo.name, combo.durationFrames))
+        if trigger_slot then
+            manager.machine:popmessage(
+                string.format("NeoRAGEx: macro %s started - %s.", trigger_slot, combo.name))
+        else
+            manager.machine:popmessage(
+                string.format("NeoRAGEx: selected %s (%d frames). Press GAME to close the MAME menu and start playback.",
+                    combo.name, combo.durationFrames))
+        end
         return true
     end
 
