@@ -39,7 +39,20 @@ NeoRAGEx stores recordings as versioned JSON files using the `.ngcombo.json` ext
 
 ## Internal playback
 
-The first internal playback path is implemented in the MAME `neoragexcombo` plugin. Open **Plugin Options → NeoRAGEx Combo Recorder**, then select a saved combo listed for the currently running game. After selecting it, press the on-screen **GAME** button to dismiss the MAME menu and return to gameplay; MAME ignores emulated-game inputs while its menus are displayed. Playback advances on emulated frames after the menu is closed. Touch a game control while gameplay is running to cancel.
+Internal playback is implemented in the MAME `neoragexcombo` plugin and has been confirmed on the Android device. Open **Plugin Options → NeoRAGEx Combo Recorder** to select a saved combo. After selecting it, press the on-screen **GAME** button to dismiss the MAME menu and return to gameplay; MAME ignores emulated-game inputs while its menus are displayed. Playback then advances on emulated frames. Touch a game control while gameplay is running to cancel.
+
+## AD and CB macro slots
+
+The MAME plugin can assign two saved combos for direct activation during gameplay:
+
+- Highlight a saved combo and press **LEFT** to assign it to the **AD** slot.
+- Highlight a saved combo and press **RIGHT** to assign it to the **CB** slot.
+- Select the **Macro AD** or **Macro CB** row to clear that slot.
+- The assignments are stored per game in `neoragex-combos/macro-slots.json` and survive emulator restarts.
+- During gameplay, tap the on-screen **AD** or **CB** chord button to launch its assigned combo. AD is recognized as Player 1 A+D held together; CB is Player 1 C+B held together.
+- The chord that launches a macro is ignored by manual-input cancellation until those buttons are released. Other manual controller input can still cancel playback.
+
+These direct touch triggers are implemented in plugin version 0.6.0 and require validation on the Android device.
 
 Playback uses MAME's frame-complete callback and the emulated system's digital I/O fields. The plugin applies the frame-zero state before the next game frame, applies subsequent state changes at their recorded frame offsets, and clears programmatic field values when playback completes or is stopped. A manual host input matching one of the selected player's configured controls cancels playback so the touch controller or physical controller takes over again.
 
