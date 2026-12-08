@@ -2,7 +2,7 @@
 
 A lightweight Android Neo Geo emulator project with frame-based combo recording and reusable macro playback.
 
-> **Status:** The integrated ARM64 MAME runtime has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The touch controller and MENU/GAME navigation are working. The MAME Lua combo recorder has successfully saved frame-based recordings, and the Android Combo Library displays saved sequences with details and delete confirmation. The first MAME-menu-based internal playback path is implemented; frame timing and manual-input cancellation still need device validation.
+> **Status:** The integrated ARM64 MAME runtime has been tested on an Android device: several Neo Geo ROMs launch and video/audio work. The touch controller and MENU/GAME navigation are working. The MAME Lua combo recorder saves frame-based recordings without errors, the Android Combo Library displays them, and internal combo playback has been confirmed to move the in-game character. AD and CB touch controls are now wired to per-game macro slots; direct slot triggering and cancellation still need device validation.
 
 ## Project goals
 
@@ -24,7 +24,7 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 | Neo Geo runtime | MAME-derived Neo Geo emulation, video, audio and controls |
 | Combo recorder | Capture the effective Neo Geo input state on each emulated frame |
 | Combo library | Store, name, inspect and delete recorded sequences |
-| Internal player | Replay a sequence at the emulation frame boundary (first MAME plugin-menu path implemented; device test pending) |
+| Internal player | Replay a sequence at the emulation frame boundary; menu playback confirmed on Android, direct AD/CB macro slots implemented and awaiting device test |
 | External macro overlay | Map recorded controls to touch locations in another app |
 
 The internal recorder and player use a device-independent format. The external overlay will translate that same sequence into timed Android gestures; it will not be frame-perfect because another app controls its own emulation clock.
