@@ -18,6 +18,10 @@ native-libs/
 
 # Android release signing material — never commit these files
 *.jks
+*.jks.base64
 *.keystore
+*.keystore.base64
 *.p12
+*.p12.base64
 *.pfx
+*release-signing-info*.txt
