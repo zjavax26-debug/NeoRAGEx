@@ -49,8 +49,12 @@ The order is intentionally conservative: prove the native emulator path before i
 - [ ] Add rename and user-facing import/export.
 
 ## Phase 3 — Internal combo playback
-- [ ] Replay saved input events at frame boundaries and connect AD/CB buttons to saved macro slots.
-- [ ] Stop playback on manual input and release injected buttons.
+- [x] Add a MAME plugin menu that lists saved combos for the currently running game.
+- [x] Add frame-boundary playback using MAME I/O field programmatic values.
+- [x] Restore regular input-field behaviour when playback ends or is cancelled.
+- [x] Detect manual host input through the configured player input sequences and stop playback.
+- [ ] Verify playback timing and manual-input cancellation on the Android device.
+- [ ] Connect AD/CB touch buttons to saved macro slots.
 - [ ] Test repeatability across repeated runs and supported game variants.
 
 ## Phase 4 — External macro overlay
