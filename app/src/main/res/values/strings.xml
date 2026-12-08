@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NeoRAGEx</string>
+    <string name="external_macro_accessibility_description">Show the NeoRAGEx macro panel over a target emulator and replay combos as user-requested touch gestures. This service reads only the foreground app package name; it does not read screen text or collect screenshots.</string>
 </resources>

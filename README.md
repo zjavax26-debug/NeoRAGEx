@@ -25,7 +25,7 @@ A lightweight Android Neo Geo emulator project with frame-based combo recording 
 | Combo recorder | Capture the effective Neo Geo input state on each emulated frame |
 | Combo library | Store, rename, inspect, import, export and delete recorded sequences |
 | Internal player | Replay a sequence at the emulation frame boundary; in-game playback and AD/CB macro slots confirmed on Android |
-| External macro overlay | Map recorded controls to touch locations in another app |
+| External macro overlay | Calibrate another app's touch controls and replay saved combos as Accessibility gestures; first implementation added, target-app testing pending |
 
 The internal recorder and player use a device-independent format. The external overlay will translate that same sequence into timed Android gestures; it will not be frame-perfect because another app controls its own emulation clock.
 
@@ -89,7 +89,7 @@ The current library imports MAME-style ZIP archives using the game short name as
 - The combo recorder samples logical controls on completed machine frames and saves `.ngcombo.json` files under the app-private `neoragex-combos` folder.
 - The Android Combo Library reads the same folder and refreshes when returning from gameplay. It shows sequence metadata and details and supports rename, delete, and portable `.ngcombo.json` import/export. Renaming preserves the internal file ID so existing AD/CB slot references remain valid.
 - The touch controller uses MAME's default Player 1 keyboard bindings. Its left virtual arcade stick sends eight-way directional input. The right cluster contains individual A/D controls and temporary AD/CB chord buttons. The **MENU/GAME** button toggles MAME's UI menu; in menu mode, OK/BACK send short debounced key pulses.
-- Android's external macro feature will require the user's explicit Accessibility permission for gesture dispatch. The ability to reliably detect every manual touch made inside another app is a separate platform limitation and must be tested before promising universal cancel-on-touch behaviour.
+- The external macro overlay uses an explicitly enabled Android Accessibility service. It reads only foreground package names, does not request access to window content, and uses `dispatchGesture` to replay saved button holds at per-app, per-orientation calibrated positions. Its floating AD/CB/STOP panel appears only for an app with a saved profile. Android cancels an in-progress dispatched gesture when another touch gesture interrupts it; this is used to stop playback on manual touch. Timing remains best-effort because the target app owns its emulation clock. Device testing with additional target emulators is pending.
 - The combo model distinguishes the Neo Geo AES **SELECT** control from the arcade **COIN** input.
 - The release keystore and passwords are signing credentials. They are never stored in the repository; only GitHub Actions secrets are used to sign release APKs.
 

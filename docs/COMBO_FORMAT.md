@@ -75,3 +75,10 @@ The Android Combo Library supports:
 - Deleting a sequence after confirmation.
 
 Imports are limited to 8 MB and are validated by the same versioned JSON codec used by the library. Export and import use Android's document picker; no broad storage permission is required.
+
+
+## External Android macro overlay
+
+NeoRAGEx can replay a saved combo in another Android emulator through an explicitly user-enabled Accessibility service. The user selects AD and/or CB combos, switches back to the target emulator, and calibrates the screen by dragging a marker onto each control position (directions, A/B/C/D, Start, Select and Coin). Profiles are stored separately by target package and screen orientation using normalized coordinates.
+
+The floating AD/CB/STOP panel dispatches touch strokes in short sequential chunks. Hold durations are derived from the combo's emulated frame offsets and frame rate. This is approximate replay, not frame-synchronous playback: dispatch timing and the target emulator's own frame pacing can differ. A manual touch that interrupts a dispatched gesture cancels that playback session. The service reads only foreground package names and does not request access to window content or screen text.

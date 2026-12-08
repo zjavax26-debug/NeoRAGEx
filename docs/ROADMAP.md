@@ -60,11 +60,13 @@ The order is intentionally conservative: prove the native emulator path before i
 - [ ] Test repeatability across repeated runs and supported game variants.
 
 ## Phase 4 — External macro overlay
-- [ ] Add a per-app touch-layout calibration profile.
-- [ ] Implement the floating overlay and gesture scheduler.
-- [ ] Request Accessibility permission only when the feature is enabled.
-- [ ] Test cancellation when the user touches the game manually.
-- [ ] Document timing limitations and compatible target apps.
+- [x] Add an explicitly user-enabled Accessibility service that reads only foreground package names and does not inspect window content.
+- [x] Add per-app, per-orientation touch-layout calibration with a guided draggable marker for each recorded control.
+- [x] Add a floating AD/CB/STOP macro panel for calibrated target apps.
+- [x] Add a chunked gesture scheduler that replays button holds using normalized calibration coordinates and recorded frame durations.
+- [ ] Verify calibration and touch replay on a second Android emulator app.
+- [ ] Verify manual-touch cancellation and orientation-specific profile reuse.
+- [ ] Document tested target apps and timing limitations.
 
 ## Phase 5 — Classic NeoRAGEx ROM support
 - [ ] Collect representative, legally usable ROM-layout test cases.

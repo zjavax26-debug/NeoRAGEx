@@ -136,6 +136,16 @@ public final class MainActivity extends Activity {
         comboList.setOrientation(LinearLayout.VERTICAL);
         content.addView(comboList);
 
+        addSectionTitle(content, "External Macro Overlay");
+        addInfoCard(content,
+                "Play combos in other Android emulators",
+                "Calibrate the target app's touch controls, then use a floating AD/CB panel to replay saved combos. Android Accessibility is used only after you enable it, for the overlay and requested touch gestures; NeoRAGEx does not read screen text or screenshots.");
+
+        Button externalMacroButton = createButton("Configure External Macro Overlay", false);
+        externalMacroButton.setOnClickListener(view ->
+                startActivity(new Intent(this, com.neoragex.app.external.ExternalMacroActivity.class)));
+        addButtonTo(content, externalMacroButton);
+
         TextView legalNote = new TextView(this);
         legalNote.setText("ROMs and BIOS files are not included. Import only files you are legally entitled to use.");
         legalNote.setTextColor(secondaryText);
